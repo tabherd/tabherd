@@ -1,0 +1,24 @@
+name: macOS window
+
+# Opens the dashboard's macOS window, for `tabherd` without the desktop app,
+# on a macOS runner with a stand-in page, as `npm run check-macos-window` does
+# on a Mac. Runs when the window changes, or by hand from the Actions tab.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['lib/macos-window.js', 'lib/macos-window-app.js', 'lib/open-dashboard.js', 'scripts/check-macos-window.js', '.github/workflows/macos-window.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  window:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Check the window
+        run: node scripts/check-macos-window.js
