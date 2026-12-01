@@ -32,7 +32,7 @@ The header is the window's title bar: drag it to move the window, double-click i
 
 > **Until the macOS app is signed by Apple,** it's signed ad hoc, so macOS asks before opening it the first time, and again for each new version you download; see [Warnings when downloading and installing](#warnings-when-downloading-and-installing). **When the first signed version is out, update to it.** From then on, macOS opens it without asking. Its release notes will say it's signed.
 
-**Without the app,** the dashboard opens in your browser. With [Homebrew](https://brew.sh):
+**Without the app,** the dashboard opens in a window of its own on macOS too, and in your browser on Linux; see below. With [Homebrew](https://brew.sh):
 
 ```
 brew install tleeadams/tap/tabherd
@@ -48,7 +48,10 @@ Or from a download:
 
 **Intel Macs:** the `macos-x64` download won't be supported forever. We'll try to keep it updated until the official cutoff in 2029, but support may end sooner if it becomes too much for the team to keep up. The macOS desktop app is for Apple silicon only.
 
-`tabherd` starts the dashboard server in the background if it isn't running, then opens the dashboard: as an app window, with no tabs or address bar, if Chrome, Edge, Brave, Chromium or Vivaldi is installed, otherwise in your browser.
+`tabherd` starts the dashboard server in the background if it isn't running, then opens the dashboard:
+
+- **On macOS,** in a window of its own, never a browser. With the desktop app installed, it's the app. Otherwise, the first time, Tabherd makes a small app for its window, `~/.tabherd/Tabherd.app`, with tools every Mac has, so Intel Macs get it too. It shows the dashboard in macOS's own web view, as the desktop app does, with the system's title bar. Links open in your browser, sound plays without a click, the pin in the header keeps the window on top, and running `tabherd` again brings the window forward. Closing it leaves the server running until it stops by itself. If the window can't open, the dashboard opens in your browser, and `~/.tabherd/window.log` says why.
+- **On Linux,** as an app window, with no tabs or address bar, if Chrome, Edge, Brave, Chromium or Vivaldi is installed, otherwise in your browser.
 
 ### With npm
 
@@ -65,7 +68,7 @@ npm install -g tabherd
 tabherd
 ```
 
-This `tabherd` starts the dashboard server in that terminal and opens the dashboard, as above; Ctrl+C stops it. If the dashboard is already running, it opens that one instead. Betas are under `next`: `npx tabherd@next`. There's no desktop app window or applications menu entry this way.
+This `tabherd` starts the dashboard server in that terminal and opens the dashboard, as above; Ctrl+C stops it. If the dashboard is already running, it opens that one instead. Betas are under `next`: `npx tabherd@next`. On macOS the dashboard opens in a window of its own, as above; elsewhere it opens in a browser. There's no applications menu entry this way.
 
 ### Warnings when downloading and installing
 
@@ -515,7 +518,7 @@ All of it is read-only, from files the coding agents already write, and from the
 
 A session file whose process has exited, or whose PID now belongs to another process, is ignored.
 
-The only files the server writes are its own, in `~/.tabherd`: `settings.json` holds the settings that aren't kept in the browser, with its secrets encrypted (see [Secrets](#secrets)), `secret.key` the key for them on Windows, `history.json` the closed sessions, `todos.json` the to-dos, `groups.json` the groups, with the sessions moved between them by hand, `saved-sessions.json` the sessions Save and close saved last, `completed.json` the sessions marked complete, `tickets.json` the tickets sessions claimed and the last status of each, `status-times.json` how long each card has spent in each status, and `updates.json` what the last check for a new version found.
+The only files the server writes are its own, in `~/.tabherd`: `settings.json` holds the settings that aren't kept in the browser, with its secrets encrypted (see [Secrets](#secrets)), `secret.key` the key for them on Windows, `history.json` the closed sessions, `todos.json` the to-dos, `groups.json` the groups, with the sessions moved between them by hand, `saved-sessions.json` the sessions Save and close saved last, `completed.json` the sessions marked complete, `tickets.json` the tickets sessions claimed and the last status of each, `status-times.json` how long each card has spent in each status, and `updates.json` what the last check for a new version found. On macOS without the desktop app, `Tabherd.app` there is the dashboard's window, made again when Tabherd updates it, and `window.log` says why the window didn't open, if it didn't.
 
 ## Safety
 
@@ -539,6 +542,7 @@ npm run setup      # once after cloning: turn on the git hooks for the branch ru
 npm test           # the tests, with Node's built-in test runner
 npm run build      # build the release zip for this platform into dist/
 npm run check-terminals   # check driving each terminal here, with a stand-in session
+npm run check-macos-window   # on a Mac, check the dashboard's window, with a stand-in page
 npm run icons      # make the icons in public/icons from assets/logo.png, after changing it
 ```
 

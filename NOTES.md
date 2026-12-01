@@ -20,6 +20,7 @@ Confirmed working on Windows 11, with Windows Terminal:
 
 Not yet confirmed in real use:
 - Go to window for a renamed tab that isn't selected, which steps through the tabs. It worked in a dry run only.
+- The macOS window for `tabherd` without the desktop app (2026-11-30): `lib/macos-window.js` and its JavaScript for Automation script were written on Windows and haven't run on a Mac yet. `npm run check-macos-window`, and the macOS window workflow on a runner, check that it opens and loads the page. Its menus, title, Dock icon and pin are to be seen by hand.
 - Resume carrying on a real conversation, and bringing a to-do back onto the resumed session's card. The unit tests cover the to-do part.
 - Hearing an actual ding. The tests recorded the tones; no audio was played.
 - The theme setting, Todo filter and notification list (2026-11-19). Tested in headless Edge, where the list's clearing rules were run against simulated status changes. A real agent's change hasn't been seen to add or clear an entry yet.

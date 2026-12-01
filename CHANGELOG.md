@@ -4,6 +4,7 @@ Notable changes in each release. Version numbers follow [Semantic Versioning](ht
 
 ## Unreleased
 
+- **macOS:** `tabherd` from Homebrew, a download or npm opens the dashboard in a window of its own, in macOS's own web view as the desktop app does, instead of a Chrome, Edge, Brave or Vivaldi app window. No browser's memory, extensions or profile come with it. It opens the desktop app instead where that's installed. The window is a small app that Tabherd makes on your Mac, `~/.tabherd/Tabherd.app`, so Intel Macs get it too. Its pin keeps it on top, and running `tabherd` again brings it forward.
 - Sessions opened by a dashboard that was started from inside Claude Code had no colour, because Claude Code's `NO_COLOR` carried into their tabs.
 - Sessions from Google Antigravity's command-line agent (`agy`) get cards: their status, including when they need your approval, the last prompt and reply, and the tool running. They're in History, Resume reopens them, and to-dos and the repo menu can start them. Needs Node 22.13 or later, which the desktop app has.
 - To-dos and the repo menu start OpenCode and Cursor CLI sessions too: choose them in Settings → New sessions, the repo menu, or a to-do's **Start with**. A to-do's session is made before its window opens, so the to-do knows it from the start, and an OpenCode session is titled after the to-do.
