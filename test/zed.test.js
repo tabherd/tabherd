@@ -54,7 +54,10 @@ test("a thread's prompts, replies and tools say whether it's still going", () =>
   assert.equal(legacy.going, false);
 });
 
-test('threads.db is read as Zed writes it, with the columns it has', () => {
+// node:sqlite and zstd came in Node 22.15; before it, there are no Zed cards.
+const noSqlite = !zed.canRead() && "this Node has no node:sqlite or zstd, so it shows no Zed cards";
+
+test('threads.db is read as Zed writes it, with the columns it has', { skip: noSqlite }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tabherd-zed-'));
   const file = path.join(dir, 'threads.db');
   const { DatabaseSync } = require('node:sqlite');
