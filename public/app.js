@@ -102,7 +102,7 @@ const PERMISSION_MODES = {
   'never-ask': tr('never asks'),
 };
 // Which app each session is, on its card and in the history.
-const APPS = { claude: 'Claude', codex: 'Codex', copilot: 'Copilot', opencode: 'OpenCode', cursor: 'Cursor', antigravity: 'Antigravity', comfy: 'Comfy', localai: 'LocalAI', ollama: 'Ollama', lmstudio: 'LM Studio', llamacpp: 'llama.cpp' };
+const APPS = { claude: 'Claude', codex: 'Codex', copilot: 'Copilot', opencode: 'OpenCode', cursor: 'Cursor', antigravity: 'Antigravity', zed: 'Zed', comfy: 'Comfy', localai: 'LocalAI', ollama: 'Ollama', lmstudio: 'LM Studio', llamacpp: 'llama.cpp' };
 // Cards for things other than sessions: ComfyUI's jobs, LocalAI's models,
 // downloads and chats, and the other model servers' loaded models.
 const isItem = (a) => ['comfy', 'localai', 'ollama', 'lmstudio', 'llamacpp'].includes(a.app);
@@ -113,6 +113,7 @@ const APP_HINTS = {
   opencode: tr('An OpenCode session'),
   cursor: tr('A Cursor CLI session'),
   antigravity: tr('An Antigravity CLI session'),
+  zed: tr("A thread in Zed's agent panel"),
   comfy: tr('A ComfyUI job'),
   localai: tr('From LocalAI'),
   ollama: tr('From Ollama'),
@@ -267,8 +268,12 @@ const RESUME = {
   claude: (id) => `claude --resume ${id}`,
 };
 const resumeCommand = (a) => `cd "${a.cwd}"; ${(RESUME[a.app] || RESUME.claude)(a.id)}`;
-// A Copilot session inside VS Code can only be gone to: VS Code runs it.
+// A Copilot session inside VS Code can only be gone to: VS Code runs it. The
+// same goes for Zed's threads, and the Claude Code and Codex sessions Zed runs.
 const inVsCode = (a) => a.app === 'copilot' && a.entrypoint === 'vscode';
+const inEditor = (a) => inVsCode(a) || a.app === 'zed' || a.editor === 'zed';
+// Zed's threads are reopened in Zed, not from a terminal.
+const resumable = (a) => a.app !== 'zed';
 
 function toast(message, isError) {
   const t = $('toast');
@@ -338,7 +343,7 @@ const canFocus = (a) =>
   Boolean(snap?.terminals) && !a.background && Boolean(a.pid) && (a.actions ? a.actions.includes('focus') : !a.kind || a.kind === 'interactive');
 // Codex and OpenCode take Catch up's prompt through their own services, so
 // they don't need the window; Claude's is typed into the window.
-const canCatchUp = (a) => !inVsCode(a) && (a.app === 'codex' || a.app === 'opencode' ? !a.kind || a.kind === 'interactive' : canFocus(a));
+const canCatchUp = (a) => !inEditor(a) &&(a.app === 'codex' || a.app === 'opencode' ? !a.kind || a.kind === 'interactive' : canFocus(a));
 // The app a to-do starts: its own choice, or the one Settings names.
 const todoApp = (t) => t.app || snap?.newSessionApp || 'claude';
 
@@ -525,10 +530,10 @@ function showInstalledChoices(name) {
 // ---- save and close, resume ----------------------------------------------------
 
 // The sessions Save and close takes: Claude's, Codex's, OpenCode's, Cursor's
-// and Antigravity's in a terminal.
+// and Antigravity's in a terminal, not Zed.
 const closable = (a) =>
   (a.app === 'claude' && !a.background && (!a.kind || a.kind === 'interactive') && (!a.entrypoint || a.entrypoint === 'cli')) ||
-  a.app === 'codex' ||
+  (a.app === 'codex' && !a.editor) ||
   a.app === 'opencode' ||
   a.app === 'cursor' ||
   a.app === 'antigravity' ||
@@ -786,12 +791,14 @@ function actions(a) {
         b.disabled = false;
       }
     }),
-    btn(tr('Copy resume command'), async () => {
-      await copy(resumeCommand(a));
-      toast(tr('Resume command copied'));
-    }),
+    resumable(a)
+      ? btn(tr('Copy resume command'), async () => {
+          await copy(resumeCommand(a));
+          toast(tr('Resume command copied'));
+        })
+      : null,
     // The two that end the session, together at the end, wrapping together.
-    inVsCode(a)
+    inEditor(a)
       ? null
       : el(
           'span',
@@ -888,7 +895,7 @@ function keepTicks(rows) {
 // The comment a ticket is offered: the session that did the work, what it
 // said last, and its pull requests. It goes to the ticket as written, so
 // it's in English, and can be changed before it's posted.
-const APP_NAMES = { claude: 'Claude Code', codex: 'Codex', copilot: 'GitHub Copilot', opencode: 'OpenCode', cursor: 'Cursor CLI', antigravity: 'Antigravity CLI' };
+const APP_NAMES = { claude: 'Claude Code', codex: 'Codex', copilot: 'GitHub Copilot', opencode: 'OpenCode', cursor: 'Cursor CLI', antigravity: 'Antigravity CLI', zed: "Zed's agent" };
 function doneComment(a) {
   const said = (a.recap?.text || a.lastReply?.text || '').trim();
   const parts = [`Done in a ${APP_NAMES[a.app] || 'coding'} session (${displayName(a)})${said ? `: ${said}` : '.'}`];
@@ -1136,7 +1143,7 @@ function card(a) {
   if (a.background) {
     tags.push(el('span', { class: 'tag background', title: tr('Running in the background ({how}), with no window', { how: a.entrypoint }), text: tr('Background') }));
   }
-  else if (a.entrypoint && a.entrypoint !== 'cli') tags.push(el('span', { class: 'tag', text: a.entrypoint }));
+  else if (a.entrypoint && a.entrypoint !== 'cli') tags.push(el('span', { class: 'tag', text: a.entrypoint === 'zed' ? 'Zed' : a.entrypoint }));
   const perm = PERMISSION_MODES[a.permissionMode];
   if (perm) tags.push(el('span', { class: 'tag', title: tr('Permission mode: {mode}', { mode: a.permissionMode }), text: perm }));
   if (a.version) tags.push(el('span', { text: `v${a.version}` }));
@@ -2937,25 +2944,27 @@ function pastItem(s) {
     el(
       'div',
       { class: 'past-actions' },
-      snap?.terminals
+      snap?.terminals && resumable(s)
         ? el(
             'button',
             { type: 'button', class: 'btn btn-primary', title: tr('Open a terminal tab in its folder and continue the conversation'), onclick: (e) => resumePast(s, e.currentTarget) },
             tr('Resume'),
           )
         : null,
-      el(
-        'button',
-        {
-          type: 'button',
-          class: 'btn',
-          onclick: async () => {
-            await copy(resumeCommand(s));
-            toast(tr('Resume command copied'));
-          },
-        },
-        tr('Copy resume command'),
-      ),
+      resumable(s)
+        ? el(
+            'button',
+            {
+              type: 'button',
+              class: 'btn',
+              onclick: async () => {
+                await copy(resumeCommand(s));
+                toast(tr('Resume command copied'));
+              },
+            },
+            tr('Copy resume command'),
+          )
+        : null,
       meta.length ? el('span', { class: 'past-meta', text: meta.join(' · ') }) : null,
     ),
   );
@@ -3960,7 +3969,7 @@ const TOUR_STEPS = [
     text: () => {
       const n = sessionCount();
       const yours = n ? ` ${trn(n, 'The one running now is on the page.', 'The {n} running now are on the page.')}` : '';
-      return `${tr('Every Claude Code, Codex, Copilot, OpenCode, Cursor and Antigravity session on this computer gets a card here, and a ding when it needs you.')}${yours} ${tr(
+      return `${tr('Every Claude Code, Codex, Copilot, OpenCode, Cursor, Antigravity and Zed agent session on this computer gets a card here, and a ding when it needs you.')}${yours} ${tr(
         'This is a quick look around: nothing on the page changes while it runs, and your sessions carry on as usual.',
       )}`;
     },

@@ -20,6 +20,7 @@ Confirmed working on Windows 11, with Windows Terminal:
 
 Not yet confirmed in real use:
 - Go to window for a renamed tab that isn't selected, which steps through the tabs. It worked in a dry run only.
+- Zed (2026-12-01): `lib/zed.js` was written from Zed's source (main `9a1128236`, 1.30.2) on a Windows computer without Zed, and tested against a `threads.db` and log lines made to match it. Still to see with a real Zed: its threads' cards and History; Go to window through its command; Needs you for an approval on macOS, which depends on `pmset -g assertions` listing Zed's "Agent thread in progress" (it's only trusted once one has been seen); a failed turn; and Claude Code and Codex run by Zed's agent being tagged Zed, with a Claude one going idle when its turn ends.
 - Resume carrying on a real conversation, and bringing a to-do back onto the resumed session's card. The unit tests cover the to-do part.
 - Hearing an actual ding. The tests recorded the tones; no audio was played.
 - The theme setting, Todo filter and notification list (2026-11-19). Tested in headless Edge, where the list's clearing rules were run against simulated status changes. A real agent's change hasn't been seen to add or clear an entry yet.

@@ -26,6 +26,7 @@
   'An OpenCode session': 'Una sesión de OpenCode',
   'A Cursor CLI session': 'Una sesión de Cursor CLI',
   'An Antigravity CLI session': 'Una sesión de Antigravity CLI',
+  "A thread in Zed's agent panel": 'Un hilo del panel de agente de Zed',
   'A ComfyUI job': 'Un trabajo de ComfyUI',
   'From LocalAI': 'De LocalAI',
   'From Ollama': 'De Ollama',
@@ -662,8 +663,8 @@
   'See the release': 'Ver la versión publicada',
   // ---- tour
   'Welcome to Tabherd': 'Te damos la bienvenida a Tabherd',
-  'Every Claude Code, Codex, Copilot, OpenCode, Cursor and Antigravity session on this computer gets a card here, and a ding when it needs you.':
-    'Cada sesión de Claude Code, Codex, Copilot, OpenCode, Cursor y Antigravity de este ordenador tiene aquí una tarjeta, y un aviso sonoro cuando te necesita.',
+  'Every Claude Code, Codex, Copilot, OpenCode, Cursor, Antigravity and Zed agent session on this computer gets a card here, and a ding when it needs you.':
+    'Cada sesión de Claude Code, Codex, Copilot, OpenCode, Cursor, Antigravity y del agente de Zed de este ordenador tiene aquí una tarjeta, y un aviso sonoro cuando te necesita.',
   'The one running now is on the page.': 'La que está en marcha ya está en la página.',
   'The {n} running now are on the page.': 'Las {n} que están en marcha ya están en la página.',
   'This is a quick look around: nothing on the page changes while it runs, and your sessions carry on as usual.':
