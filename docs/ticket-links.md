@@ -73,7 +73,7 @@ Statuses fall into the dashboard's own groups:
 | **GitHub** | | `open` | `closed`, reason `completed` | `closed`, reason `not_planned` |
 | **Zendesk** | `new` | `open`, `pending`, `hold` | `solved`, `closed` | |
 
-**Filters** can pick cards by these groups, or *No ticket* (built 2026-11-26). A filter that shows to-dos lets those written by hand, saved with no ticket, past its tickets (PR #102); a to-do with a ticket not yet looked up isn't one of them. A card with several tickets goes by its least finished one, closed counting as finished, so it's done only once every ticket is done or closed. **Ticket done**, which picks done and closed, is one of the usual filters, and was added once to filters saved before it. A filter that picks tickets shows once there's a tracker.
+**Filters** can pick cards by these groups, or *No ticket* (built 2026-11-26). To-dos written by hand, saved with no ticket, have nothing for a ticket choice to go by, so they show under a filter only when it ticks *Manual to-dos* (filters.json version 4, PR #102); *Show to-dos* shows those with tickets, by their tickets. A to-do with a ticket not yet looked up isn't written by hand, and goes by its tickets. A card with several tickets goes by its least finished one, closed counting as finished, so it's done only once every ticket is done or closed. **Ticket done**, which picks done and closed, is one of the usual filters, and was added once to filters saved before it. A filter that picks tickets shows once there's a tracker.
 
 ## Reading a ticket
 
