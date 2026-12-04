@@ -3549,7 +3549,7 @@ dependencies = [
 
 [[package]]
 name = "tabherd"
-version = "0.6.1"
+version = "0.7.0-beta.1"
 dependencies = [
  "serde_json",
  "tauri",

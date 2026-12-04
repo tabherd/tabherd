@@ -102,7 +102,7 @@ const PERMISSION_MODES = {
   'never-ask': tr('never asks'),
 };
 // Which app each session is, on its card and in the history.
-const APPS = { claude: 'Claude', codex: 'Codex', copilot: 'Copilot', opencode: 'OpenCode', cursor: 'Cursor', comfy: 'Comfy', localai: 'LocalAI', ollama: 'Ollama', lmstudio: 'LM Studio', llamacpp: 'llama.cpp' };
+const APPS = { claude: 'Claude', codex: 'Codex', copilot: 'Copilot', opencode: 'OpenCode', cursor: 'Cursor', antigravity: 'Antigravity', zed: 'Zed', comfy: 'Comfy', localai: 'LocalAI', ollama: 'Ollama', lmstudio: 'LM Studio', llamacpp: 'llama.cpp' };
 // Cards for things other than sessions: ComfyUI's jobs, LocalAI's models,
 // downloads and chats, and the other model servers' loaded models.
 const isItem = (a) => ['comfy', 'localai', 'ollama', 'lmstudio', 'llamacpp'].includes(a.app);
@@ -112,6 +112,8 @@ const APP_HINTS = {
   copilot: tr('A GitHub Copilot session'),
   opencode: tr('An OpenCode session'),
   cursor: tr('A Cursor CLI session'),
+  antigravity: tr('An Antigravity CLI session'),
+  zed: tr("A thread in Zed's agent panel"),
   comfy: tr('A ComfyUI job'),
   localai: tr('From LocalAI'),
   ollama: tr('From Ollama'),
@@ -119,6 +121,14 @@ const APP_HINTS = {
   llamacpp: tr("From llama.cpp's server"),
 };
 const appTag = (x) => el('span', { class: `app app-${x.app || 'claude'}`, title: APP_HINTS[x.app] || APP_HINTS.claude }, APPS[x.app] || APPS.claude);
+// Which Claude account a Claude session is in, by its Claude Code folder's
+// name, once more than one folder is watched.
+function accountTag(x) {
+  const accounts = snap?.claudeAccounts || [];
+  if ((x.app || 'claude') !== 'claude' || !x.claudeDir || accounts.length < 2) return null;
+  const label = accounts.find((c) => c.dir === x.claudeDir)?.label || baseName(x.claudeDir);
+  return el('span', { class: 'app account', title: tr('Claude Code folder: {folder}', { folder: x.claudeDir }) }, label);
+}
 // The colours a group can have, as the server knows them. Each is set for
 // light and dark in the stylesheet, as .g-<name>.
 const GROUP_COLORS = {
@@ -193,6 +203,38 @@ function tick() {
   for (const node of document.querySelectorAll('[data-since]')) {
     node.textContent = sinceText(Number(node.dataset.since), 'ago' in node.dataset);
   }
+  for (const node of document.querySelectorAll('[data-split]')) {
+    node.textContent = dur(Number(node.dataset.split) + now() - Number(node.dataset.at));
+  }
+}
+
+// How a card's time was spent, from the server's `times`: working, waiting on
+// you, queued and idle, the growing one kept up to date by tick(). Left off
+// until there's more than one to show, when it would only repeat the status.
+const SPLIT = [
+  ['working', 'busy', 'Working'],
+  ['waiting', 'waiting', 'Needs you'],
+  ['queued', 'queued', 'Queued'],
+  ['idle', 'idle', 'Idle'],
+];
+function timeSplit(t) {
+  if (!t) return null;
+  const shown = SPLIT.filter(([key]) => t[key] >= 1000 || key === t.live);
+  if (shown.length < 2) return null;
+  return el(
+    'div',
+    { class: 'split', title: tr('Time spent working, waiting on you, queued and idle') },
+    shown.map(([key, st, label]) => {
+      const live = key === t.live;
+      return el(
+        'span',
+        { class: `split-part s-${st}${live ? ' live' : ''}` },
+        el('span', { class: 'dot' }),
+        `${tr(label)} `,
+        el('span', { class: 'split-time', ...(live ? { 'data-split': t[key], 'data-at': t.at } : {}) }, live ? dur(t[key] + now() - t.at) : dur(t[key])),
+      );
+    }),
+  );
 }
 
 function tokens(n) {
@@ -222,11 +264,16 @@ const RESUME = {
   copilot: (id) => `copilot --resume=${id}`,
   opencode: (id) => `opencode --session ${id}`,
   cursor: (id) => `cursor-agent --resume ${id}`,
+  antigravity: (id) => `agy --conversation ${id}`,
   claude: (id) => `claude --resume ${id}`,
 };
 const resumeCommand = (a) => `cd "${a.cwd}"; ${(RESUME[a.app] || RESUME.claude)(a.id)}`;
-// A Copilot session inside VS Code can only be gone to: VS Code runs it.
+// A Copilot session inside VS Code can only be gone to: VS Code runs it. The
+// same goes for Zed's threads, and the Claude Code and Codex sessions Zed runs.
 const inVsCode = (a) => a.app === 'copilot' && a.entrypoint === 'vscode';
+const inEditor = (a) => inVsCode(a) || a.app === 'zed' || a.editor === 'zed';
+// Zed's threads are reopened in Zed, not from a terminal.
+const resumable = (a) => a.app !== 'zed';
 
 function toast(message, isError) {
   const t = $('toast');
@@ -296,7 +343,7 @@ const canFocus = (a) =>
   Boolean(snap?.terminals) && !a.background && Boolean(a.pid) && (a.actions ? a.actions.includes('focus') : !a.kind || a.kind === 'interactive');
 // Codex and OpenCode take Catch up's prompt through their own services, so
 // they don't need the window; Claude's is typed into the window.
-const canCatchUp = (a) => !inVsCode(a) && (a.app === 'codex' || a.app === 'opencode' ? !a.kind || a.kind === 'interactive' : canFocus(a));
+const canCatchUp = (a) => !inEditor(a) &&(a.app === 'codex' || a.app === 'opencode' ? !a.kind || a.kind === 'interactive' : canFocus(a));
 // The app a to-do starts: its own choice, or the one Settings names.
 const todoApp = (t) => t.app || snap?.newSessionApp || 'claude';
 
@@ -469,25 +516,27 @@ const APP_ADDRESSES = [
   ['llamacpp-url', 'llamacppUrl'],
 ];
 
-// Codex or the Copilot CLI is installed, so there's an app to choose.
-const otherAppsInstalled = () => Boolean(snap?.codexInstalled || snap?.copilotInstalled);
+// The apps other than Claude that sessions can start in, once installed.
+const OTHER_APPS = ['codex', 'copilot', 'opencode', 'cursor', 'antigravity'];
+const appInstalled = (app) => app === 'claude' || Boolean(snap?.[`${app}Installed`]);
+// One of them is installed, so there's an app to choose.
+const otherAppsInstalled = () => OTHER_APPS.some(appInstalled);
 
-// Only the apps that are installed are offered in a Claude, Codex or Copilot choice.
+// Only the apps that are installed are offered in a choice of app.
 function showInstalledChoices(name) {
-  for (const r of document.querySelectorAll(`input[name="${name}"]`)) {
-    r.closest('label').hidden = (r.value === 'codex' && !snap?.codexInstalled) || (r.value === 'copilot' && !snap?.copilotInstalled);
-  }
+  for (const r of document.querySelectorAll(`input[name="${name}"]`)) r.closest('label').hidden = !appInstalled(r.value);
 }
 
 // ---- save and close, resume ----------------------------------------------------
 
-// The sessions Save and close takes: Claude's, Codex's, OpenCode's and
-// Cursor's in a terminal.
+// The sessions Save and close takes: Claude's, Codex's, OpenCode's, Cursor's
+// and Antigravity's in a terminal, not Zed.
 const closable = (a) =>
   (a.app === 'claude' && !a.background && (!a.kind || a.kind === 'interactive') && (!a.entrypoint || a.entrypoint === 'cli')) ||
-  a.app === 'codex' ||
+  (a.app === 'codex' && !a.editor) ||
   a.app === 'opencode' ||
   a.app === 'cursor' ||
+  a.app === 'antigravity' ||
   (a.app === 'copilot' && a.entrypoint === 'cli');
 const isWorking = (a) => a.status === 'busy' || a.status === 'shell';
 
@@ -742,12 +791,14 @@ function actions(a) {
         b.disabled = false;
       }
     }),
-    btn(tr('Copy resume command'), async () => {
-      await copy(resumeCommand(a));
-      toast(tr('Resume command copied'));
-    }),
+    resumable(a)
+      ? btn(tr('Copy resume command'), async () => {
+          await copy(resumeCommand(a));
+          toast(tr('Resume command copied'));
+        })
+      : null,
     // The two that end the session, together at the end, wrapping together.
-    inVsCode(a)
+    inEditor(a)
       ? null
       : el(
           'span',
@@ -844,7 +895,7 @@ function keepTicks(rows) {
 // The comment a ticket is offered: the session that did the work, what it
 // said last, and its pull requests. It goes to the ticket as written, so
 // it's in English, and can be changed before it's posted.
-const APP_NAMES = { claude: 'Claude Code', codex: 'Codex', copilot: 'GitHub Copilot', opencode: 'OpenCode', cursor: 'Cursor CLI' };
+const APP_NAMES = { claude: 'Claude Code', codex: 'Codex', copilot: 'GitHub Copilot', opencode: 'OpenCode', cursor: 'Cursor CLI', antigravity: 'Antigravity CLI', zed: "Zed's agent" };
 function doneComment(a) {
   const said = (a.recap?.text || a.lastReply?.text || '').trim();
   const parts = [`Done in a ${APP_NAMES[a.app] || 'coding'} session (${displayName(a)})${said ? `: ${said}` : '.'}`];
@@ -1016,6 +1067,7 @@ function itemCard(a) {
       pct !== null
         ? el('div', { class: 'progress', title: `${Math.round(pct)}%` }, el('span', { class: 'bar' }, fill), el('span', { text: `${Math.round(pct)}%` }))
         : null,
+      timeSplit(a.times),
       a.preview ? el('img', { class: 'preview', src: a.preview, alt: tr('Output of {name}', { name: tr(a.name) }), loading: 'lazy' }) : null,
       a.facts?.length ? el('dl', { class: 'facts' }, a.facts.flatMap(([k, v]) => [el('dt', { text: tr(k) }), el('dd', { text: tr(v), title: tr(v) })])) : null,
       a.lastReply ? message(a, 'reply', tr('Last reply'), a.lastReply) : null,
@@ -1091,7 +1143,7 @@ function card(a) {
   if (a.background) {
     tags.push(el('span', { class: 'tag background', title: tr('Running in the background ({how}), with no window', { how: a.entrypoint }), text: tr('Background') }));
   }
-  else if (a.entrypoint && a.entrypoint !== 'cli') tags.push(el('span', { class: 'tag', text: a.entrypoint }));
+  else if (a.entrypoint && a.entrypoint !== 'cli') tags.push(el('span', { class: 'tag', text: a.entrypoint === 'zed' ? 'Zed' : a.entrypoint }));
   const perm = PERMISSION_MODES[a.permissionMode];
   if (perm) tags.push(el('span', { class: 'tag', title: tr('Permission mode: {mode}', { mode: a.permissionMode }), text: perm }));
   if (a.version) tags.push(el('span', { text: `v${a.version}` }));
@@ -1115,6 +1167,7 @@ function card(a) {
       el('span', { class: 'spacer' }),
       groupChip(a, a.cwd),
       appTag(a),
+      accountTag(a),
       el('span', { class: 'proc', title: tr('Session {id}\nStarted {time}', { id: a.id, time: new Date(a.startedAt).toLocaleString(lang) }), text: proc.join(' · ') }),
     ),
     el(
@@ -1132,6 +1185,7 @@ function card(a) {
       'div',
       { class: 'card-body' },
       activity(a),
+      timeSplit(a.times),
       stats(a),
       subagents(a),
       a.prs?.length
@@ -1257,8 +1311,7 @@ function editTodo(t) {
   $('todo-notes').value = t?.notes || '';
   // Which app it starts in, once Codex is installed too.
   $('todo-app-field').hidden = !otherAppsInstalled();
-  $('todo-app').querySelector('option[value="codex"]').hidden = !snap?.codexInstalled;
-  $('todo-app').querySelector('option[value="copilot"]').hidden = !snap?.copilotInstalled;
+  for (const app of OTHER_APPS) $('todo-app').querySelector(`option[value="${app}"]`).hidden = !appInstalled(app);
   $('todo-app-default').textContent = tr('As in Settings ({app})', { app: APPS[snap?.newSessionApp] || APPS.claude });
   $('todo-app').value = t?.app || '';
   // Its tickets, once there's a tracker to look them up in.
@@ -1669,8 +1722,11 @@ function toggleSection(key) {
 
 // The app and group chosen in the header narrow everything, the filters'
 // counts included. To-dos start Claude, so they count as Claude's.
+// A Claude account narrows it to that account's Claude sessions.
 const inView = (x) =>
-  (appFilter === 'all' || (x.app || 'claude') === appFilter) && (groupFilter === 'all' || (groupFilter === 'none' ? !x.group : x.group === groupFilter));
+  (appFilter === 'all' || (x.app || 'claude') === appFilter) &&
+  (accountFilter === 'all' || (x.app === 'claude' && x.claudeDir === accountFilter)) &&
+  (groupFilter === 'all' || (groupFilter === 'none' ? !x.group : x.group === groupFilter));
 
 function render() {
   if (!snap) return;
@@ -1739,17 +1795,19 @@ function render() {
   }
   const nothing = !snap.agents.length && !snap.todos?.length;
   $('empty').hidden = !nothing && shown.length > 0;
-  $('empty').querySelector('.empty-title').textContent = nothing ? tr('No Claude Code or Codex sessions are running.') : tr('No sessions match this filter.');
+  $('empty').querySelector('.empty-title').textContent = nothing ? tr('No coding agent sessions are running.') : tr('No sessions match this filter.');
 }
 
 // The app and group filters in the header. Each shows once there's a choice:
-// the app filter once a Codex session is running, the group filter once
+// the app filter once another app has something on it, the group filter once
 // there are groups. Kept in this browser.
 const VIEW_KEY = 'tabherd:view';
 let appFilter = 'all';
+let accountFilter = 'all';
 let groupFilter = 'all';
 try {
   const saved = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}');
+  if (typeof saved.account === 'string') accountFilter = saved.account;
   if (['all', ...Object.keys(APPS)].includes(saved.app)) appFilter = saved.app;
   if (typeof saved.group === 'string') groupFilter = saved.group;
   if (typeof saved.filter === 'string') filter = saved.filter;
@@ -1757,7 +1815,7 @@ try {
 
 function saveView() {
   try {
-    localStorage.setItem(VIEW_KEY, JSON.stringify({ app: appFilter, group: groupFilter, filter }));
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ app: appFilter, account: accountFilter, group: groupFilter, filter }));
   } catch {}
 }
 
@@ -1774,6 +1832,17 @@ function renderViewFilters() {
     app.dataset.signature = JSON.stringify(appOptions);
   }
   app.value = appFilter;
+  // The Claude accounts, once more than one Claude Code folder is watched.
+  const accounts = snap?.claudeAccounts || [];
+  if (accountFilter !== 'all' && !accounts.some((c) => c.dir === accountFilter)) accountFilter = 'all';
+  const account = $('account-filter');
+  account.hidden = accounts.length < 2;
+  const accountOptions = [['all', tr('All accounts')], ...accounts.map((c) => [c.dir, c.label])];
+  if (account.dataset.signature !== JSON.stringify(accountOptions)) {
+    account.replaceChildren(...accountOptions.map(([value, text]) => el('option', { value, text })));
+    account.dataset.signature = JSON.stringify(accountOptions);
+  }
+  account.value = accountFilter;
   const select = $('group-filter');
   select.hidden = !groups.length && groupFilter === 'all';
   const options = [['all', tr('All groups')], ...groups.map((g) => [g.id, g.name]), ['none', tr('No group')]];
@@ -1789,6 +1858,11 @@ function renderViewFilters() {
 
 $('app-filter').addEventListener('change', (e) => {
   appFilter = e.currentTarget.value;
+  saveView();
+  render();
+});
+$('account-filter').addEventListener('change', (e) => {
+  accountFilter = e.currentTarget.value;
   saveView();
   render();
 });
@@ -2700,7 +2774,7 @@ async function loadRepos(refresh) {
     $('repos-root').textContent = `${shortPath(repoData.root)} · ${trn(repoData.count, '{n} repo', '{n} repos')}${excluded}`;
     $('repos-root').title = excluded ? tr('Change what is hidden in Settings') : '';
     $('repos-command').textContent = repoData.command;
-    // Claude or Codex, once Codex is installed; it's the setting in Settings.
+    // Claude or another app, once one is installed; it's the setting in Settings.
     $('repos-app').hidden = !otherAppsInstalled();
     showInstalledChoices('repos-app');
     for (const r of document.querySelectorAll('input[name="repos-app"]')) r.checked = r.value === repoData.app;
@@ -2853,6 +2927,7 @@ function pastItem(s) {
       s.completedAt ? el('span', { class: 'tag complete', title: tr('Marked complete: {when}', { when: new Date(s.completedAt).toLocaleString(lang) }), text: `✓ ${tr('Completed')}` }) : null,
       groupTag(s),
       appTag(s),
+      accountTag(s),
       since(s.closedAt, true),
     ),
     subtitle ? el('p', { class: 'past-title', text: subtitle, title: subtitle }) : null,
@@ -2869,25 +2944,27 @@ function pastItem(s) {
     el(
       'div',
       { class: 'past-actions' },
-      snap?.terminals
+      snap?.terminals && resumable(s)
         ? el(
             'button',
             { type: 'button', class: 'btn btn-primary', title: tr('Open a terminal tab in its folder and continue the conversation'), onclick: (e) => resumePast(s, e.currentTarget) },
             tr('Resume'),
           )
         : null,
-      el(
-        'button',
-        {
-          type: 'button',
-          class: 'btn',
-          onclick: async () => {
-            await copy(resumeCommand(s));
-            toast(tr('Resume command copied'));
-          },
-        },
-        tr('Copy resume command'),
-      ),
+      resumable(s)
+        ? el(
+            'button',
+            {
+              type: 'button',
+              class: 'btn',
+              onclick: async () => {
+                await copy(resumeCommand(s));
+                toast(tr('Resume command copied'));
+              },
+            },
+            tr('Copy resume command'),
+          )
+        : null,
       meta.length ? el('span', { class: 'past-meta', text: meta.join(' · ') }) : null,
     ),
   );
@@ -3008,6 +3085,13 @@ function radioSetting(name, values, apply) {
 radioSetting('theme', ['system', 'light', 'dark'], (theme) => {
   if (theme === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
+});
+
+// Colour-blind swaps the status colours for ones red-green colour blindness
+// keeps apart, and gives each status a shape (style.css).
+radioSetting('colors', ['standard', 'color-blind'], (colors) => {
+  if (colors === 'standard') delete document.documentElement.dataset.colors;
+  else document.documentElement.dataset.colors = colors;
 });
 
 // The page's language, from those there's a table for. Automatic follows the
@@ -3325,8 +3409,75 @@ function renderServerSettings() {
   const input = $('todo-start');
   if (repoData) input.placeholder = shortPath(repoData.root);
   if (document.activeElement !== input) input.value = shortPath(serverSettings?.todoStartFolder || '');
+  if (document.activeElement !== $('import-minutes')) $('import-minutes').value = serverSettings?.importMinutes || 5;
   renderTerminalChoice();
+  renderClaudeAccounts();
 }
+
+// Settings → Claude accounts: the default folder, the other ~/.claude-*
+// folders to tick, any others added by path, and which new sessions use.
+function renderClaudeAccounts() {
+  const s = serverSettings;
+  if (!s) return;
+  const same = (a, b) => (snap?.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const chosen = s.claudeFolders || [];
+  const isChosen = (p) => chosen.some((c) => same(c, p));
+  $('claude-default-name').textContent = baseName(s.claudeDefault || '.claude');
+  $('claude-default-path').textContent = shortPath(s.claudeDefault || '');
+  const found = s.claudeFound || [];
+  $('claude-found').replaceChildren(
+    ...found.map((p) =>
+      el(
+        'label',
+        { class: 'choice' },
+        el('input', {
+          type: 'checkbox',
+          checked: isChosen(p),
+          onchange: (e) => saveServerSetting({ claudeFolders: e.currentTarget.checked ? [...chosen, p] : chosen.filter((c) => !same(c, p)) }).then(() => refresh()),
+        }),
+        el('span', { class: 'choice-text' }, el('b', { text: baseName(p) }), el('span', { text: shortPath(p) })),
+      ),
+    ),
+  );
+  const extra = chosen.filter((p) => !found.some((f) => same(f, p)));
+  $('claude-extra-field').hidden = !extra.length;
+  $('claude-extra').replaceChildren(
+    ...extra.map((p) =>
+      el(
+        'li',
+        {},
+        el('span', { class: 'excluded-path', text: shortPath(p), title: p }),
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'icon-btn',
+            title: tr('Stop watching it'),
+            'aria-label': tr('Stop watching {folder}', { folder: shortPath(p) }),
+            onclick: () => saveServerSetting({ claudeFolders: chosen.filter((c) => c !== p) }).then(() => refresh()),
+          },
+          '✕',
+        ),
+      ),
+    ),
+  );
+  const watched = [s.claudeDefault, ...chosen].filter(Boolean);
+  $('claude-new-field').hidden = watched.length < 2;
+  const select = $('claude-new');
+  select.replaceChildren(...watched.map((p, i) => el('option', { value: i ? p : '', text: baseName(p) })));
+  select.value = watched.slice(1).find((p) => same(p, s.newSessionClaude || '')) || '';
+}
+
+$('claude-add').addEventListener('keydown', noSubmit((input) => input.blur()));
+$('claude-add').addEventListener('change', async (e) => {
+  const input = e.currentTarget;
+  if (!input.value.trim()) return;
+  if (await saveServerSetting({ claudeFolders: [...(serverSettings?.claudeFolders || []), input.value] })) {
+    input.value = '';
+    refresh();
+  }
+});
+$('claude-new').addEventListener('change', (e) => saveServerSetting({ newSessionClaude: e.currentTarget.value }).then(() => loadRepos(false)));
 
 async function saveServerSetting(changes) {
   try {
@@ -3361,7 +3512,7 @@ $('localai-key').addEventListener('keydown', noSubmit((input) => input.blur()));
 for (const r of document.querySelectorAll('input[name="new-app"]')) {
   r.addEventListener('change', () => saveServerSetting({ newSessionApp: r.value }).then(() => refresh()));
 }
-// The repo menu's own Claude or Codex choice is the same setting.
+// The repo menu's own choice of app is the same setting.
 for (const r of document.querySelectorAll('input[name="repos-app"]')) {
   r.addEventListener('change', async () => {
     if (await saveServerSetting({ newSessionApp: r.value })) await loadRepos(false);
@@ -3632,6 +3783,8 @@ let trackerData = null;
 // What each tracker's last Test said, by its ID.
 const trackerTests = new Map();
 let editingTracker = null;
+// Whether Import now is running.
+let importing = false;
 
 const TRACKER_TYPES = { jira: 'Jira', linear: 'Linear', github: 'GitHub Issues', zendesk: 'Zendesk' };
 // What each type needs, and where its token comes from.
@@ -3662,6 +3815,17 @@ async function loadTrackers() {
   }
 }
 
+// How a tracker's last import went, once Import is on.
+function importNote(t) {
+  if (!t.import) return null;
+  if (importing) return el('span', { text: tr('Importing…') });
+  const last = trackerData.imports?.[t.id];
+  if (!last?.at) return el('span', { text: tr('Imports to-dos') });
+  if (last.error) return el('span', { class: 'tracker-error', text: tr('Importing to-dos: {problem}', { problem: tr(last.error) }) });
+  const when = tr('{time} ago', { time: dur(now() - last.at) });
+  return el('span', { text: last.added ? trn(last.added, 'Imported {n} to-do {time}', 'Imported {n} to-dos {time}', { time: when }) : tr('Imports to-dos: nothing new, {time}', { time: when }) });
+}
+
 function renderTrackers() {
   if (!trackerData) return;
   $('tracker-list').replaceChildren(
@@ -3677,13 +3841,16 @@ function renderTrackers() {
       return el(
         'li',
         { class: 'filter-row tracker-row' },
-        el('div', { class: 'filter-row-text' }, el('b', { text: t.name }), el('span', { text: about, title: about }), note),
+        el('div', { class: 'filter-row-text' }, el('b', { text: t.name }), el('span', { text: about, title: about }), note, importNote(t)),
         el('button', { type: 'button', class: 'btn', disabled: Boolean(tested?.pending), onclick: () => testTracker(t.id) }, tr('Test')),
         el('button', { type: 'button', class: 'btn', onclick: () => openTrackerDialog(t) }, tr('Edit')),
         el('button', { type: 'button', class: `btn btn-stop ${armedClass(`tracker:${t.id}`)}`, 'data-armed': `tracker:${t.id}`, onclick: (e) => removeTracker(t, e.currentTarget) }, armedLabel(`tracker:${t.id}`, tr('Remove'))),
       );
     }),
   );
+  $('ticket-import').hidden = !trackerData.trackers.some((t) => t.import);
+  $('import-now').disabled = importing;
+  $('import-now').textContent = importing ? tr('Importing…') : tr('Import now');
   const s = trackerData.secrets;
   const notes = [s.state === 'failed' ? tr("Secrets can't be saved on this computer: {problem}", { problem: tr(s.problem) }) : SECRETS_KEPT[s.protection] || tr('Tokens and trackers are saved encrypted.')];
   if (s.unreadable?.length) notes.push(tr('Some were encrypted by another user or on another computer, so they count as unset here. Enter them again.'));
@@ -3701,6 +3868,25 @@ async function testTracker(id) {
   }
   renderTrackers();
 }
+
+// Imports from every tracker whose Import is on, or from one just saved.
+async function importNow(id) {
+  if (importing) return;
+  importing = true;
+  renderTrackers();
+  try {
+    trackerData = await api('/api/tickets/import', id ? { id } : {});
+    if (trackerData.added) toast(trn(trackerData.added, 'Imported {n} to-do', 'Imported {n} to-dos'));
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    importing = false;
+    renderTrackers();
+  }
+}
+$('import-now').addEventListener('click', () => importNow());
+$('import-minutes').addEventListener('change', (e) => saveServerSetting({ importMinutes: Number(e.currentTarget.value) }));
+$('import-minutes').addEventListener('keydown', noSubmit((input) => input.blur()));
 
 async function removeTracker(t, button) {
   if (!secondClick(`tracker:${t.id}`, button, tr('Remove'))) return;
@@ -3726,6 +3912,10 @@ function openTrackerDialog(t = null) {
   $('tracker-auth').value = t?.auth || 'token';
   $('tracker-token').value = '';
   $('tracker-prefixes').value = (t?.prefixes || []).join(', ');
+  $('tracker-import').checked = Boolean(t?.import);
+  $('tracker-import-folder').value = shortPath(t?.importFolder || '');
+  // Left empty, they start where other to-dos do.
+  $('tracker-import-folder').placeholder = shortPath(serverSettings?.todoStartFolder || repoData?.root || '');
   showTrackerFields();
   $('tracker-dialog').showModal();
   $('tracker-name').focus();
@@ -3743,9 +3933,11 @@ function showTrackerFields() {
   $('tracker-token').placeholder = editingTracker?.tokenSet ? tr('Set. Type a new one to change it') : '';
   $('tracker-prefixes-field').hidden = type === 'github';
   $('tracker-help').textContent = TRACKER_HELP[type];
+  $('tracker-import-folder-field').hidden = !$('tracker-import').checked;
 }
 $('tracker-type').addEventListener('change', showTrackerFields);
 $('tracker-auth').addEventListener('change', showTrackerFields);
+$('tracker-import').addEventListener('change', showTrackerFields);
 $('tracker-add').addEventListener('click', () => openTrackerDialog());
 for (const id of ['tracker-cancel', 'tracker-close']) $(id).addEventListener('click', () => $('tracker-dialog').close());
 
@@ -3760,6 +3952,8 @@ $('tracker-form').addEventListener('submit', async (e) => {
     email: $('tracker-email').value,
     auth: $('tracker-auth').value,
     prefixes: $('tracker-prefixes').value.split(/[\s,]+/).filter(Boolean),
+    import: $('tracker-import').checked,
+    importFolder: $('tracker-import-folder').value,
     // Left empty while editing, the saved token is kept.
     ...(token || !editingTracker ? { token } : {}),
   };
@@ -3768,8 +3962,9 @@ $('tracker-form').addEventListener('submit', async (e) => {
   try {
     trackerData = await api('/api/tickets/trackers/save', { tracker });
     $('tracker-dialog').close();
-    // A new or changed sign-in is tried straight away.
+    // A new or changed sign-in is tried straight away, and so is importing.
     testTracker(trackerData.id);
+    if (tracker.import) importNow(trackerData.id);
   } catch (err) {
     toast(err.message, true);
   } finally {
@@ -3819,7 +4014,7 @@ const TOUR_STEPS = [
     text: () => {
       const n = sessionCount();
       const yours = n ? ` ${trn(n, 'The one running now is on the page.', 'The {n} running now are on the page.')}` : '';
-      return `${tr('Every Claude Code, Codex and Copilot session on this computer gets a card here, and a ding when it needs you.')}${yours} ${tr(
+      return `${tr('Every Claude Code, Codex, Copilot, OpenCode, Cursor, Antigravity and Zed agent session on this computer gets a card here, and a ding when it needs you.')}${yours} ${tr(
         'This is a quick look around: nothing on the page changes while it runs, and your sessions carry on as usual.',
       )}`;
     },
@@ -3897,6 +4092,7 @@ function tourSessionCard() {
     status: 'busy',
     statusSince: t - 95e3,
     startedAt: t - 42 * 60e3,
+    times: { working: 14 * 60e3, waiting: 3 * 60e3, idle: 25 * 60e3, queued: 0, live: 'working', at: t },
     tools: [{ name: 'Bash', detail: 'npm test', at: t - 8e3 }],
     lastReply: { text: tr('The form and its checks are in. Running the tests now.'), at: t - 20e3 },
     lastPrompt: { text: tr('Add a sign-up page with email and password, and tests for it.'), at: t - 6 * 60e3 },

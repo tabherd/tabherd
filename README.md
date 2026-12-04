@@ -2,9 +2,9 @@
 
 # Tabherd
 
-**A dashboard for your Claude Code and Codex sessions.** Tabherd lists every [Claude Code](https://code.claude.com) and [Codex](https://github.com/openai/codex) session running on your computer and shows what each one is doing: which ones need you, which are working, and what they last said. It watches the sessions you start anyway, in any terminal, with nothing to set up in either. It runs entirely on your computer and has no dependencies beyond Node.
+**A dashboard for your coding agents.** Tabherd lists every [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [GitHub Copilot](https://github.com/github/copilot-cli), [OpenCode](https://opencode.ai), [Cursor CLI](https://cursor.com/cli) and [Antigravity CLI](https://antigravity.google) session running on your computer, and the threads of [Zed](https://zed.dev)'s agent, and shows what each one is doing: which ones need you, which are working, and what they last said. It watches the sessions you start anyway, in any terminal, with nothing to set up in any of them. It runs entirely on your computer and has no dependencies beyond Node.
 
-Tabherd is an independent project. It isn't made or endorsed by Anthropic or OpenAI. It was called Claude Agents up to version 0.1.2. Say it "Tab Herd" or "tabberd": both are right.
+Tabherd is an independent project. It isn't made or endorsed by Anthropic, OpenAI, GitHub, or the makers of any other app it works with. It was called Claude Agents up to version 0.1.2. Say it "Tab Herd" or "tabberd": both are right.
 
 ## Install
 
@@ -35,7 +35,7 @@ The header is the window's title bar: drag it to move the window, double-click i
 **Without the app,** the dashboard opens in your browser. With [Homebrew](https://brew.sh):
 
 ```
-brew install tleeadams/tap/tabherd
+brew install tabherd/tap/tabherd
 ```
 
 Then run `tabherd`. `tabherd --install` adds Tabherd to Applications on macOS, or to the applications menu on Linux, and `brew upgrade` keeps it current. It uses Homebrew's Node.
@@ -110,7 +110,7 @@ npm run serve      # serve without opening a browser
 npm run check      # print a one-off table in the terminal
 ```
 
-Set `PORT` to use another port. Set `CLAUDE_CONFIG_DIR` if your Claude config isn't in `~/.claude`. The server keeps its own settings in `~/.tabherd`; set `TABHERD_DATA_DIR` to use another folder.
+Set `PORT` to use another port. Set `CLAUDE_CONFIG_DIR` if your Claude config isn't in `~/.claude`; to watch more than one, see *Claude accounts* in [Settings](#settings). The server keeps its own settings in `~/.tabherd`; set `TABHERD_DATA_DIR` to use another folder.
 
 The same launcher and shortcuts as a release can be set up from the source:
 
@@ -169,6 +169,7 @@ The first time a browser opens the dashboard, a short tour points out each part 
 
 - **Status**: *Needs you* (blocked on a prompt or dialog), *Working*, *Shell running* (at the prompt while a background shell runs) or *Idle*, plus how long it has been in that state.
 - **Activity**: the tools running now and for how long, the latest message or recap, and the last prompt. Click a message to expand it.
+- **Time split**: how long the session has spent working, needing you and idle, such as *Working 1h 12m · Needs you 4m · Idle 38m*. Working time comes from the turn times Claude logs, less the time Tabherd saw it needing you; before Tabherd was running, a wait for you counts as working. Every other card's split is added up from the status changes Tabherd sees, and is saved in `~/.tabherd/status-times.json`, so a restart keeps it. ComfyUI jobs show their time queued.
 - **Model and tokens**: the model, how full the context window is, output tokens and number of prompts.
 - **Subagents**: running subagents with their current step, then recently finished ones.
 - **Actions**: go to the session's window, catch up, open its folder, copy a `claude --resume` command, or stop the session. Clicking a session's name also goes to its window.
@@ -183,7 +184,7 @@ The tabs in the header filter the cards. **All** shows everything. The others ar
 
 Filters are saved in `~/.tabherd/filters.json`, for every browser. The tab you're on is remembered in the browser.
 
-Each card says which app the session is, **Claude** or **Codex**. Once a Codex session is running, a list beside the filters shows only one app's sessions, and once there are [groups](#groups), another shows one group, or the sessions in none. The counts on the filters follow both lists, and both are remembered in the browser.
+Each card says which app the session is: **Claude**, **Codex**, **Copilot**, **OpenCode**, **Cursor**, **Antigravity** or **Zed**, or another app such as [ComfyUI](#comfyui-and-localai). Once an app other than Claude has something on the dashboard, a list beside the filters shows only one app's sessions, and once there are [groups](#groups), another shows one group, or the sessions in none. The counts on the filters follow both lists, and both are remembered in the browser.
 
 ## Codex
 
@@ -194,7 +195,7 @@ Codex sessions get cards like Claude's, marked **Codex** (Claude's are marked **
 - **Go to window** finds the session's tab by its title, which Codex sets to the session's name. A session Codex hasn't named yet is matched only when it's the one unmatched Codex window, so until then its card has no Go to window.
 - **Catch up** sends the question with `codex queue`, through Codex's service, and brings the window forward if it's known. Nothing is typed into the window, so nothing there can be answered by it. An idle session starts on it at once, a busy one after its current turn.
 - **Stop** interrupts the turn the session is running, then ends the Codex in its window. If the window isn't known, it interrupts the turn and says to close the window yourself.
-- **Starting Codex**: the repo menu and to-dos start Claude or Codex, as Settings → New sessions says. The repo menu has the same choice at its top, and a to-do can name its own. A Codex to-do opens `codex` in its folder. Codex chooses its session's ID itself, so the dashboard links the to-do to the first session that starts in that folder within a minute, and names that session after the to-do.
+- **Starting Codex**: the repo menu and to-dos start Claude, Codex, Copilot, OpenCode, Cursor or Antigravity, as Settings → New sessions says. The repo menu has the same choice at its top, and a to-do can name its own. A Codex to-do opens `codex` in its folder. Codex chooses its session's ID itself, so the dashboard links the to-do to the first session that starts in that folder within a minute, and names that session after the to-do.
 - **History** lists closed Codex sessions too, and **Resume** opens your terminal in the session's folder running `codex resume <id>`.
 
 With *Skip permission prompts* on, Codex sessions the dashboard opens or resumes run with `--dangerously-bypass-approvals-and-sandbox`. A session Codex runs outside its background service, such as one in an Administrator terminal or started with `--profile` or most `-c` options, isn't shown. When a Codex window closes, its card goes at once if the dashboard knew the window, or within about a minute, when Codex unloads the session, if it didn't.
@@ -224,8 +225,8 @@ OpenCode's sessions get cards marked **OpenCode**. OpenCode 2 runs a background 
 - **Status:** *Needs you* while it asks permission or a question; *Working* while a turn runs; otherwise *Idle*. A turn that failed needs you too.
 - **Activity:** the last prompt and reply, the model and output tokens.
 - **Catch up** sends its prompt through the service, as Codex's does, so nothing is typed into the window. **Stop** interrupts the turn, then ends OpenCode in its window. **Complete** and Save and close take OpenCode sessions too.
-- **Resume:** `opencode --session <id>`. *Skip permission prompts* adds `--auto`.
-- **Not yet:** starting OpenCode from a to-do or the repo menu, and OpenCode's closed sessions in History.
+- **Starting OpenCode:** choose *OpenCode* in Settings → New sessions, in the repo menu, or in a to-do's **Start with**. The repo menu opens `opencode` in the repo. A to-do's **Start** first makes the session through the service, titled after the to-do and in the to-do's folder, then opens `opencode --session <id>`, so the to-do knows its session from the start. If the service isn't running, it's started with `opencode service start`, as OpenCode's windows would.
+- **History and Resume:** closed sessions are listed, including those that closed while the dashboard wasn't running, which it reads from the service while the service is running. Resume runs `opencode --session <id>`. *Skip permission prompts* adds `--auto`.
 
 ## Cursor CLI
 
@@ -235,8 +236,37 @@ The Cursor CLI's sessions (`cursor-agent`) get cards marked **Cursor**. Cursor k
 - **Status:** turn on Cursor's status indicators, with `/status-indicators` in any Cursor window, and its tab titles say whether it's working, waiting for you or ready. The dashboard then shows *Needs you* while Cursor waits for an approval, with the command it wants to run, or for your answer. Without them, it only knows from the transcript whether a turn is running, so a chat waiting on an approval shows *Working*. A turn that failed needs you too.
 - **Activity:** the last prompt and reply, and the tool calls of the step running. Cursor's transcript has no times, so the reply's time is when the dashboard read it.
 - **Go to window**, **Catch up** and **Stop** work as they do for Claude: Catch up types its prompt into the window. **Complete** and Save and close take Cursor chats too.
+- **Starting Cursor:** choose *Cursor* in Settings → New sessions, in the repo menu, or in a to-do's **Start with**. The repo menu opens `cursor-agent` in the repo. A to-do's **Start** first makes an empty chat with `cursor-agent create-chat` in the to-do's folder, then opens `cursor-agent --resume <id>`, so the to-do knows its chat from the start. Cursor names the chat after its first prompt, not after the to-do.
 - **History and Resume:** closed chats are listed, and Resume runs `cursor-agent --resume <id>` in the chat's folder, where Cursor keeps it. *Skip permission prompts* adds `--force`.
-- **Not yet:** starting Cursor from a to-do or the repo menu, and subagents.
+- **Not yet:** subagents.
+
+## Antigravity CLI
+
+Google Antigravity's command-line agent (`agy`) gets cards marked **Antigravity**. It keeps its conversations in `~/.gemini/antigravity-cli`: `conversation_summaries.db` has each one's title, folder and status, and `conversations/<id>.db` its prompts, replies and tool calls. Both are SQLite, which the dashboard reads with Node's own `node:sqlite`, so Antigravity needs Node 22.13 or later. The desktop app and the downloads include one; with an older Node, there are no Antigravity cards.
+
+- **Which conversations have cards:** each one an `agy` window has open. agy doesn't set its tab's title, so a window is matched to its conversation by when each began: the newest open one begun since the window started, or the one it was started on with `--conversation`. On Windows, a conversation is open while agy holds its `presence/<id>.lock`. A new window has no card until its first prompt, when agy begins the conversation.
+- **Status:** *Working* while a turn runs; *Needs you* while a step waits for your approval or agy asks you something; otherwise *Idle*. A turn that ended in an error needs you too.
+- **Activity:** the last prompt and reply, and the tool calls of the step running, with agy's own summary of each.
+- **Go to window**, **Catch up** and **Stop** work as they do for Cursor: Catch up types its prompt into the window. **Complete** and Save and close take Antigravity conversations too.
+- **Starting Antigravity:** choose *Antigravity* in Settings → New sessions, in the repo menu, or in a to-do's **Start with**. They open `agy` in the folder. agy picks its conversation's ID when it's first asked something, so a to-do is linked to the first conversation begun in its folder within ten minutes of **Start**.
+- **History and Resume:** closed conversations are listed, and Resume runs `agy --conversation <id>` in the conversation's folder. *Skip permission prompts* adds `--dangerously-skip-permissions`.
+- **Not yet:** subagents, and the Antigravity desktop app's own conversations.
+
+## Zed
+
+The threads of [Zed](https://zed.dev)'s own agent, in its Agent Panel, get cards marked **Zed**. Zed keeps them in `threads.db` in its data folder (`~/Library/Application Support/Zed` on macOS, `~/.local/share/zed` on Linux, `%LOCALAPPDATA%\Zed` on Windows), as SQLite with each thread compressed with zstd. The dashboard reads it with Node's own `node:sqlite` and `zlib`, so Zed needs Node 22.15 or later. The desktop app and the downloads include one; with an older Node, there are no Zed cards.
+
+Zed doesn't save what a thread is doing, so its cards show what can be pieced together:
+
+- **Which threads have cards:** while Zed is running, each thread prompted or changed since it started, until it's been idle for six hours. Subagents' threads don't get cards of their own.
+- **Status:** *Working* from when a prompt is sent until the reply ends the turn. Zed saves a reply only once its round of tools has finished, but writes each prompt to `Zed.log` as it's sent, so a thread shows as working straight away. *Needs you* when a turn fails, if it's the only thread going, as Zed's log doesn't say which thread's turn failed.
+- **Approvals, on macOS:** Zed keeps the computer awake while a thread works, which `pmset -g assertions` lists as "Agent thread in progress", and stops while one waits for your approval. So a thread still going while Zed keeps the computer awake for none is waiting for you, and shows *Needs you*. That's certain with one thread going; with several, the dashboard can't tell which is waiting, so they stay *Working*. Zed's setting `"agent": { "prevent_idle_sleep": false }` turns this off. Windows and Linux don't say, so a thread waiting for approval shows *Working* there.
+- **Activity:** the last prompt and reply, the model, and the tool calls of the last round, once it has finished.
+- **Go to window** runs Zed's own command on the thread's folder, which brings up the window with that project in it. **Catch up**, **Stop**, **Complete** and Save and close don't work: Zed runs every thread in its one process, and nothing else can send a thread a prompt or cancel it.
+- **History:** closed threads are listed, from `threads.db`. They're reopened in Zed, from its agent panel's history, so they have no Resume.
+- **Claude Code and Codex in Zed:** Zed's agent can run Claude Code, through the Agent SDK, and Codex. Their sessions get Claude's and Codex's own cards, tagged **Zed**, with only Go to window, as Zed runs them. A Claude session Zed runs keeps saying it's working after its turn ends, so its card goes by its transcript instead.
+
+[docs/herdbell.md](docs/herdbell.md) has the plan for [Herdbell](https://github.com/tabherd/herdbell) and Herdbell Editor, a build of Zed that tells the dashboard exactly what each thread is doing.
 
 ## ComfyUI and LocalAI
 
@@ -247,6 +277,8 @@ The dashboard also shows what ComfyUI and LocalAI are doing, as cards marked **C
 - **Working**, the job running now. Comfy Desktop's window title gives its progress, which goes on the card as a bar on Windows. ComfyUI only sends progress to the window that queued a job, so there's no other way to see it.
 - **Queued**, with its place in the queue.
 - **Finished** jobs leave the dashboard at once. Finishing dings, and the notification list says it finished, with its first output image. A **Failed** job keeps its card, with the error, as needing you, until you **Clear** it.
+
+ComfyUI can stop answering for a minute or more, as while it loads a model. Until it answers again, its cards stay as they were, while Comfy Desktop says it's running, or for two minutes for a ComfyUI run some other way.
 
 A job is named after its saved workflow; one queued from an unsaved workflow is called *Unsaved workflow*. **Go to window** brings up Comfy Desktop. **Stop** ends the running job and **Cancel** takes a queued one out of the queue, each after a second click. The output images come through the dashboard's own server, which only passes on those of jobs it has reported, for a day.
 
@@ -283,9 +315,9 @@ The colours are a set of eight, each tuned for light and dark and kept apart fro
 
 **+ To-do** in the header adds a card with a title and notes, for work you want to give Claude later. To-do cards sit at the top of the grid, with a dashed border, and count under All and Todo. Ctrl+Enter saves from the notes box.
 
-With a tracker in Settings → Tickets, pasting a ticket's link or key as a new to-do's title fills it in from the ticket: the ticket's title, its description as the notes if they're empty, and the ticket in *Tickets*, so the session starts linked to it. The line under the title says which ticket it came from, or why it couldn't. Jira Cloud's descriptions come as text, with lists, links and code kept. See [Tickets](#tickets).
+With a tracker in Settings → Tickets, pasting a ticket's link or key as a new to-do's title fills it in from the ticket: the ticket's title, its description as the notes if they're empty, and the ticket in *Tickets*, so the session starts linked to it. The line under the title says which ticket it came from, or why it couldn't. Jira Cloud's descriptions come as text, with lists, links and code kept. See [Tickets](#tickets). A tracker can also bring in every ticket assigned to you as a to-do, and new ones as they come; see [Importing to-dos](#importing-to-dos).
 
-**Start** opens Claude in the to-do's folder, in your terminal, running `claude --session-id <new id> --name "<the to-do's title>"`, so the session is named after the to-do in its tab's title and Claude's session list. Once Codex is installed, the to-do's **Start with** chooses Claude or Codex, or leaves it to Settings; for Codex, see [Codex](#codex). A to-do doesn't need a folder: without one, it starts in Settings → To-dos → **Start in**, your repos folder unless you set another, where Claude can make a new project. The card says where it will start.
+**Start** opens Claude in the to-do's folder, in your terminal, running `claude --session-id <new id> --name "<the to-do's title>"`, so the session is named after the to-do in its tab's title and Claude's session list. Once another app is installed, the to-do's **Start with** chooses Claude, Codex, Copilot, OpenCode, Cursor or Antigravity, or leaves it to Settings; see [Codex](#codex), [GitHub Copilot](#github-copilot), [OpenCode](#opencode), [Cursor CLI](#cursor-cli) and [Antigravity CLI](#antigravity-cli). A to-do doesn't need a folder: without one, it starts in Settings → To-dos → **Start in**, your repos folder unless you set another, where Claude can make a new project. The card says where it will start.
 
 **Choose folder** picks one first, from where Settings → To-dos says:
 
@@ -302,9 +334,11 @@ When the session closes, the to-do goes too. Its title and notes stay with the s
 
 The gear button in the header opens Settings, one section at a time, picked from the list down its left side. It opens at the section last used.
 
-**New sessions**: once Codex is installed, *Claude* or *Codex* chooses the app the repo menu opens, and to-dos start in unless they name one. *Skip permission prompts* (off by default) makes every session the dashboard opens, from the repo menu, Resume or a to-do, run `claude --dangerously-skip-permissions`, or `codex --dangerously-bypass-approvals-and-sandbox`. They then edit files and run commands without asking first. Only turn it on if you'd run them that way yourself in those folders. *Terminal* chooses which terminal they open in, where there's more than one; see [Platform support](#platform-support).
+**Claude accounts**: Claude Code keeps each account it signs in to in a folder of its own, `~/.claude` unless `CLAUDE_CONFIG_DIR` names another. Only the default folder's sessions get cards at first. Tick the other `~/.claude-*` folders listed here to watch those accounts too, or add any other folder by its full path. With more than one watched, each Claude card and History entry is tagged with its folder's name, a list beside the app list in the header shows one account's sessions, and *New Claude sessions use* chooses the account the repo menu and to-dos start Claude with. They run `claude` with `CLAUDE_CONFIG_DIR` set to that folder, and Resume uses each session's own.
 
-**Appearance** has *Language*, *Theme*, *Card size* and the *Memory and models* card, which can be turned off. **Language**: *Automatic* (the default) follows the browser's languages, and *English* or *Español* sets one. Changing it reloads the page. The Spanish is a first translation, so some of it may read oddly; corrections are welcome. A few of the server's messages, those with details in them, stay English. **Theme**: *System* (the default) follows the system's light or dark mode. *Light* or *Dark* sets one regardless.
+**New sessions**: once another app is installed, *Claude*, *Codex*, *Copilot*, *OpenCode*, *Cursor* or *Antigravity* chooses the app the repo menu opens, and to-dos start in unless they name one. *Skip permission prompts* (off by default) makes every session the dashboard opens, from the repo menu, Resume or a to-do, run `claude --dangerously-skip-permissions`, `codex --dangerously-bypass-approvals-and-sandbox`, `copilot --allow-all`, `opencode --auto`, `cursor-agent --force` or `agy --dangerously-skip-permissions`. They then edit files and run commands without asking first. Only turn it on if you'd run them that way yourself in those folders. *Terminal* chooses which terminal they open in, where there's more than one; see [Platform support](#platform-support).
+
+**Appearance** has *Language*, *Theme*, *Status colours*, *Card size* and the *Memory and models* card, which can be turned off. **Language**: *Automatic* (the default) follows the browser's languages, and *English* or *Español* sets one. Changing it reloads the page. The Spanish is a first translation, so some of it may read oddly; corrections are welcome. A few of the server's messages, those with details in them, stay English. **Theme**: *System* (the default) follows the system's light or dark mode. *Light* or *Dark* sets one regardless. **Status colours**: *Colour-blind* shows Working in blue and Needs you in orange, in place of green and amber, which red-green colour blindness makes hard to tell from each other and from Idle's grey. Each status gets a shape too: a dot for Working, a triangle for Needs you, a ring for Idle, with a dashed edge on its card, and a square for Shell running.
 
 **Card size** sets how the cards are laid out:
 
@@ -325,7 +359,7 @@ The gear button in the header opens Settings, one section at a time, picked from
 - **GitHub Issues:** nothing; it uses `gh`'s sign-in.
 - **Zendesk:** the address, and an email and API token, or an OAuth access token.
 
-**Test** signs in and says as whom, or what's wrong; a tracker is tested as it's saved. **Edit** keeps the saved token unless you type a new one, and **Remove** asks for a second click. A tracker whose last lookup failed says why. See [Tickets](#tickets) for linking them to cards.
+**Test** signs in and says as whom, or what's wrong; a tracker is tested as it's saved. **Edit** keeps the saved token unless you type a new one, and **Remove** asks for a second click. A tracker whose last lookup failed says why. *Import to-dos* makes a to-do of each ticket assigned to you, with *Import every* and **Import now** below the list; see [Importing to-dos](#importing-to-dos). See [Tickets](#tickets) for linking them to cards.
 
 **To-dos**: where a to-do's folder is chosen from (the repo menu or any folder), and the folder that choice starts at. See [To-dos](#to-dos).
 
@@ -378,9 +412,9 @@ When there's a newer version:
 
 The box button in the header saves every open session and closes it, so you can stop for the day, restart the computer or switch to other work, and later pick them all up again:
 
-- **Save and close all** lists the Claude and Codex sessions open in terminals and asks first. Any still working are listed apart, with a choice: wait for them to finish their turn and then close them, or close them now, which loses their current turn. A card waiting to close says *Closes when done*; clicking that keeps it open.
+- **Save and close all** lists the sessions open in terminals, whichever agent runs them, and asks first. Any still working are listed apart, with a choice: wait for them to finish their turn and then close them, or close them now, which loses their current turn. A card waiting to close says *Closes when done*; clicking that keeps it open.
 - Closing a session closes its terminal tab too. On Windows the session ends, then `exit` is typed into the tab's shell, so Windows Terminal closes the tab as it would if you'd typed it. Launchers in between, such as npm's wrappers and mise's or nvm's shims, end with it. On macOS and Linux the shell is hung up, and the terminal closes the tab or pane if its settings say to.
-- **Resume last session** opens each saved session again, one tab each, running `claude --resume <id>` or `codex resume <id>` in its folder, so each conversation carries on. Sessions already open, or whose folder has gone, are skipped.
+- **Resume last session** opens each saved session again, one tab each, running its app's resume command, such as `claude --resume <id>` or `codex resume <id>`, in its folder, so each conversation carries on. Sessions already open, or whose folder has gone, are skipped.
 
 Only the last saved set is kept, in `~/.tabherd/saved-sessions.json`; the next Save and close replaces it. A session never asked anything has no conversation to resume, and one marked complete is done, so they're closed but not saved. Sessions in a VS Code panel, background runs, and other apps' jobs and models are left alone. A Codex session's turn is interrupted before its window closes; one whose window isn't known is saved but stays open.
 
@@ -428,6 +462,17 @@ The **Ticket done** filter tab shows the sessions whose tickets are all done or 
 
 **Complete** posts what's ticked, then closes the session. If something fails, the dialog stays open and says why; what was already posted isn't posted again, and **Complete anyway** closes the session without the rest. Writing needs a token that can write: for a Jira scoped token, `write:jira-work`.
 
+### Importing to-dos
+
+Tick *Import to-dos* on a tracker in Settings → Tickets, and each ticket assigned to you there that isn't done becomes a [to-do](#to-dos), filled in as pasting its key would: its title, its description as the notes, and the ticket in its Tickets. *Its to-dos start in* gives them a folder; left empty, they start where other to-dos do.
+
+- **What's asked for:** the 100 most recently updated tickets assigned to you that aren't done or closed. In Jira, `assignee = currentUser() AND statusCategory != Done`; in Linear, your assigned issues not in a completed or cancelled state; on GitHub, the open issues assigned to you in every repository `gh` can see, without pull requests; in Zendesk, `assignee:me status<solved`. A Jira or Linear tracker's key prefixes limit it to those projects or teams.
+- **When:** as the dashboard starts, then every 5 minutes, or as often as *Import every* says. **Import now** imports at once, and so does saving a tracker with Import on.
+- **Once each:** the first import brings in everything assigned to you; after that, only tickets it hasn't seen. A ticket that's been imported is never imported again, so a to-do you edit, start or delete stays that way. To have one back, paste its key into **+ To-do**. A ticket that a to-do already has isn't imported either.
+- **Done tickets:** a to-do whose ticket is then done or given to someone else stays. Its chip shows the ticket's status.
+
+Each tracker's row says when it last imported and how many to-dos that added, or what went wrong. Importing only reads from the tracker. What each tracker has imported is kept in `~/.tabherd/imported.json`, and removing the tracker forgets it.
+
 ## History
 
 The clock button in the header lists sessions that have closed, newest first and grouped by day. Each entry has the session's name, folder, branch and last prompt, and a filter searches all of those. **Resume** opens Claude in the session's folder, in your terminal, running `claude --resume <id>`, so the conversation carries on where it stopped. **Copy resume command** copies a command that does the same, for running yourself.
@@ -466,11 +511,11 @@ Start the server from a normal terminal. If it's started from a sandboxed shell,
 
 ## Where the data comes from
 
-All of it is read-only, from files Claude Code and Codex already write, and from Codex's, ComfyUI's and LocalAI's own services:
+All of it is read-only, from files the coding agents already write, and from the apps' own services:
 
 | Source | Used for |
 | --- | --- |
-| `~/.claude/sessions/<pid>.json` | The list of sessions, with their status, name, folder and version. The `.key` files next to them are never read. |
+| `~/.claude/sessions/<pid>.json`, and the same in each other Claude Code folder chosen in Settings | The list of sessions, with their status, name, folder and version. The `.key` files next to them are never read. |
 | `~/.claude/projects/<project>/<session>.jsonl` | Title, prompts, tool calls, model, token usage, recaps and PR links. Each poll reads only the newly appended bytes. |
 | `…/<session>/subagents/*.meta.json` and `*.jsonl` | Subagents and what they are doing. |
 | `Get-Process` (Windows) or `ps` | Memory use, and a check that each PID still belongs to the Claude process that registered it. |
@@ -478,21 +523,28 @@ All of it is read-only, from files Claude Code and Codex already write, and from
 | `~/.codex/sessions/<yyyy>/<mm>/<dd>/rollout-<time>-<session>.jsonl` | A Codex session's prompts, replies, tool calls, model and token usage. |
 | `~/.codex/session_index.jsonl` | Closed Codex sessions' names, for History. |
 | The `codex` processes and their tab titles | Which window each Codex session is in, and its memory use. |
+| `~/.copilot/open-sessions-state.json` | Which Copilot sessions are open, and whether each is working. |
+| `~/.copilot/session-state/<session>/workspace.yaml` and `inuse.<pid>.lock` | A Copilot session's folder, name and client, and the process that has it open. |
+| `~/.copilot/session-state/<session>/events.jsonl` | A Copilot session's prompts, replies, approvals, tool calls, model and output tokens. |
 | OpenCode's background service: `/api/session`, `/api/session/active`, and each shown session's permission requests, questions and messages | Which OpenCode sessions are open, their status, titles, prompts and replies. |
 | The `opencode` processes and their tab titles | Which window each OpenCode session is in, and its memory use. |
 | `~/.cursor/chats/<folder hash>/<chat>/meta.json` | Each Cursor chat's folder and title, and when it began and changed. |
 | `~/.cursor/projects/<folder>/agent-transcripts/<chat>/<chat>.jsonl` | A Cursor chat's prompts, replies and tool calls, and where each turn ended. |
+| `~/.gemini/antigravity-cli/conversation_summaries.db`, `conversations/<id>.db` and `presence/<id>.lock` | Each Antigravity conversation's title, folder and status, its prompts, replies and tool calls, and whether a window has it open. |
+| The `agy` processes | Which windows have Antigravity open, when each started, and their memory use. |
+| Zed's `threads/threads.db`, and `Zed.log` (in `~/Library/Logs/Zed` on macOS, the data folder's `logs` elsewhere) | Each Zed agent thread's title, folder and model, its prompts, replies and tool calls, and when each prompt was sent and each turn cancelled or failed. |
+| The Zed processes, and on macOS `pmset -g assertions` | Whether Zed is running and since when, which processes it started, and how many threads it's keeping the computer awake for. |
 | The `cursor-agent` processes and their tab titles | Which window each Cursor chat is in, its state with Cursor's status indicators on, its version and memory use. |
 | Comfy Desktop's `comfy-procs/*.json` and `installations.json` | Which ComfyUIs are running, on which ports, and their names. |
 | ComfyUI's `/api/jobs`, `/queue`, `/api/userdata` and `/view` | Its jobs, their workflows' names and the models they load, and their output images. Its window's title gives the running job's progress. |
 | LocalAI's `/system`, `/api/operations`, `/api/chats` and `/api/agent/jobs` | Its loaded models and which are working, downloads, agent chats and agent jobs. |
 | Each session folder's `.git`: its `HEAD` and `origin` | The branch's tickets, and the GitHub repository a `#12` is in. |
 | The trackers in Settings → Tickets, and `gh api repos/<owner>/<repo>/issues/<n>` | Each linked ticket's title, status and assignee. Only the ticket's key or number is sent. |
-| GitHub's list of Tabherd's releases (`api.github.com/repos/tleeadams/tabherd/releases`) | Whether a newer version is out. Only with [update alerts](#update-alerts) on, or after **Check now**. |
+| GitHub's list of Tabherd's releases (`api.github.com/repos/tabherd/tabherd/releases`) | Whether a newer version is out. Only with [update alerts](#update-alerts) on, or after **Check now**. |
 
 A session file whose process has exited, or whose PID now belongs to another process, is ignored.
 
-The only files the server writes are its own, in `~/.tabherd`: `settings.json` holds the settings that aren't kept in the browser, with its secrets encrypted (see [Secrets](#secrets)), `secret.key` the key for them on Windows, `history.json` the closed sessions, `todos.json` the to-dos, `groups.json` the groups, with the sessions moved between them by hand, `saved-sessions.json` the sessions Save and close saved last, `completed.json` the sessions marked complete, `tickets.json` the tickets sessions claimed and the last status of each, and `updates.json` what the last check for a new version found.
+The only files the server writes are its own, in `~/.tabherd`: `settings.json` holds the settings that aren't kept in the browser, with its secrets encrypted (see [Secrets](#secrets)), `secret.key` the key for them on Windows, `history.json` the closed sessions, `todos.json` the to-dos, `groups.json` the groups, with the sessions moved between them by hand, `saved-sessions.json` the sessions Save and close saved last, `completed.json` the sessions marked complete, `tickets.json` the tickets sessions claimed and the last status of each, `imported.json` the tickets each tracker has imported as to-dos, `status-times.json` how long each card has spent in each status, and `updates.json` what the last check for a new version found.
 
 ## Safety
 

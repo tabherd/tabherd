@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { snapshot, findAgent, sessionFile } = require('./lib/agents');
+const claudeDirs = require('./lib/claude-dirs');
 const terminals = require('./lib/terminals');
 const { openDashboard } = require('./lib/open-dashboard');
 const { scanRepos, resolveRepo, SOURCE_DIR } = require('./lib/repos');
@@ -19,6 +20,8 @@ const codex = require('./lib/codex');
 const copilot = require('./lib/copilot');
 const opencode = require('./lib/opencode');
 const cursor = require('./lib/cursor');
+const antigravity = require('./lib/antigravity');
+const zed = require('./lib/zed');
 const comfy = require('./lib/comfy');
 const localai = require('./lib/localai');
 const ollama = require('./lib/ollama');
@@ -27,9 +30,11 @@ const llamacpp = require('./lib/llamacpp');
 const saved = require('./lib/saved');
 const dismissed = require('./lib/dismissed');
 const completed = require('./lib/completed');
+const statusTimes = require('./lib/status-times');
 const secrets = require('./lib/secrets');
 const trackers = require('./lib/trackers');
 const tickets = require('./lib/tickets');
+const ticketImport = require('./lib/ticket-import');
 const updates = require('./lib/updates');
 
 const PORT = Number(process.env.PORT) || 4317;
@@ -44,21 +49,31 @@ const CATCH_UP_PROMPT = (
 // What new tabs run: plain `claude` or `codex`, so it asks before acting,
 // unless Settings says to skip permission prompts. With `resume`, they carry
 // on that session.
-const claudeCommand = () => (settings.get().skipPermissions ? 'claude --dangerously-skip-permissions' : 'claude');
-function sessionCommand(app, resume = null) {
+// Claude, with the Claude Code folder it's to use when that isn't the
+// default: a closed session's own, or for a new one, Settings' choice.
+function claudeCommand(args = '', claudeDir = newSessionClaude()) {
+  const cmd = `${settings.get().skipPermissions ? 'claude --dangerously-skip-permissions' : 'claude'}${args}`;
+  const dir = claudeDirs.watched(claudeDir);
+  return claudeDirs.isDefault(dir) ? cmd : terminals.withEnv('CLAUDE_CONFIG_DIR', dir, cmd);
+}
+// The Claude Code folder new Claude sessions start with: Settings' choice
+// while it's watched, else the default.
+const newSessionClaude = () => claudeDirs.watched(settings.get().newSessionClaude);
+function sessionCommand(app, resume = null, claudeDir) {
   if (app === 'codex') return codex.command({ skipPermissions: settings.get().skipPermissions, resume });
   if (app === 'copilot') return copilot.command({ skipPermissions: settings.get().skipPermissions, resume });
   if (app === 'opencode') return opencode.command({ skipPermissions: settings.get().skipPermissions, resume });
   if (app === 'cursor') return cursor.command({ skipPermissions: settings.get().skipPermissions, resume });
-  return resume ? `${claudeCommand()} --resume ${resume}` : claudeCommand();
+  if (app === 'antigravity') return antigravity.command({ skipPermissions: settings.get().skipPermissions, resume });
+  return claudeCommand(resume ? ` --resume ${resume}` : '', claudeDir);
 }
-// The app new sessions start in, from Settings: Claude unless Codex is chosen
-// and installed.
+// Whether each app that can start sessions, other than Claude, is installed.
+const INSTALLED = { codex, copilot, opencode, cursor, antigravity };
+// The app new sessions start in, from Settings: Claude unless another is
+// chosen and installed.
 function newSessionApp() {
   const app = settings.get().newSessionApp;
-  if (app === 'codex' && codex.installed()) return 'codex';
-  if (app === 'copilot' && copilot.installed()) return 'copilot';
-  return 'claude';
+  return INSTALLED[app]?.installed() ? app : 'claude';
 }
 // Where a to-do with no folder of its own starts: the Start in folder from
 // Settings, else the repos folder. Claude can make a new project there.
@@ -94,6 +109,13 @@ function currentSnapshot() {
       .then((snap) => {
         // Failed jobs, chats and downloads that were cleared.
         snap.agents = snap.agents.filter((a) => !dismissed.has(a.id));
+        // Time working, waiting, idle and queued, for each card's split. The
+        // turns it's worked out from stay here.
+        statusTimes.observe(snap.agents, snap.now);
+        for (const a of snap.agents) {
+          delete a.turns;
+          delete a.turnStartedAt;
+        }
         // To-dos first: a to-do goes on its session's card, and from there
         // into the history when the session closes.
         todos.observe(snap.agents, snap.now);
@@ -115,7 +137,12 @@ function currentSnapshot() {
         // waits for them.
         snap.settled = codex.settled();
         snap.copilotInstalled = copilot.installed();
+        snap.opencodeInstalled = opencode.installed();
+        snap.cursorInstalled = cursor.installed();
+        snap.antigravityInstalled = antigravity.installed();
         snap.newSessionApp = newSessionApp();
+        // The Claude Code folders watched, for the account filter and tags.
+        snap.claudeAccounts = claudeDirs.list().map((dir) => ({ dir, label: claudeDirs.label(dir) }));
         // Each session's and to-do's tickets, before the history takes the
         // sessions that closed.
         tickets.observe(snap.agents, snap.now);
@@ -204,6 +231,9 @@ const forPage = (s) => ({
   lmstudioKey: '',
   lmstudioKeySet: Boolean(s.lmstudioKey),
   trackers: undefined,
+  // The default Claude Code folder, and the other ~/.claude-* folders to choose from.
+  claudeDefault: claudeDirs.DEFAULT,
+  claudeFound: claudeDirs.others(),
 });
 
 // Settings → Tickets: the trackers without their tokens, and how secrets are
@@ -213,6 +243,8 @@ const trackersForPage = () => ({
   trackers: trackers.forPage(settings.get().trackers),
   // Each tracker's last failed lookup, if it hasn't answered since.
   problems: tickets.problems(),
+  // How each importing tracker's last import went.
+  imports: ticketImport.status(),
   secrets: { ...secrets.status(), unreadable: settings.unreadableKeys() },
 });
 
@@ -228,8 +260,10 @@ async function trackerAction(res, name, body) {
   if (!result.ok) return send(res, 400, result);
   const saved = settings.update({ trackers: result.list }, { internal: true });
   if (!saved.ok) return send(res, 500, saved);
-  // What was read with its old sign-in, or from it, goes.
+  // What was read with its old sign-in, or from it, goes. What a removed
+  // tracker imported is forgotten too.
   tickets.forget(name === 'save' ? result.tracker.id : body.id);
+  if (name === 'remove') ticketImport.forget(body.id);
   cached = null;
   return send(res, 200, { ...trackersForPage(), id: result.tracker?.id });
 }
@@ -237,6 +271,7 @@ async function trackerAction(res, name, body) {
 // Other apps' addresses and keys, from Settings.
 function configureApps() {
   const s = settings.get();
+  claudeDirs.configure(s.claudeFolders);
   comfy.configure({ url: s.comfyUrl });
   localai.configure({ url: s.localaiUrl, key: s.localaiKey });
   ollama.configure({ url: s.ollamaUrl });
@@ -330,6 +365,14 @@ async function action(res, sessionId, name) {
   if (agent.app === 'copilot' && agent.entrypoint === 'vscode' && name !== 'focus' && name !== 'open-folder') {
     return send(res, 400, { ok: false, error: 'Use VS Code for that: this session runs inside it.' });
   }
+  // Zed's threads, and the Claude Code and Codex sessions its agent runs, are
+  // in Zed, which runs them all: Go to window brings up the window with the
+  // folder in it, through Zed's own command, and that's all.
+  if (agent.app === 'zed' || agent.editor === 'zed') {
+    if (name !== 'focus') return send(res, 400, { ok: false, error: 'Use Zed for that: this session runs inside it.' });
+    const result = await zed.focus(agent);
+    return send(res, result.ok ? 200 : 500, result);
+  }
   // A Codex session's window is only known once its tab's title names it.
   if (name === 'focus' && !agent.pid) {
     return send(res, 409, { ok: false, error: `Couldn't tell which window ${agent.title || agent.name} is in.` });
@@ -359,7 +402,7 @@ async function action(res, sessionId, name) {
     const prompt = name === 'catch-up' ? CATCH_UP_PROMPT : null;
     // Claude's registry file is checked again just before typing; other apps
     // were checked above.
-    const result = await terminals.focus(agent.pid, { send: prompt, statusFile: agent.app === 'claude' ? sessionFile(agent.pid) : '' });
+    const result = await terminals.focus(agent.pid, { send: prompt, statusFile: agent.app === 'claude' ? sessionFile(agent) : '' });
     return send(res, result.ok ? 200 : 500, result);
   }
   if (name === 'stop') {
@@ -371,14 +414,15 @@ async function action(res, sessionId, name) {
 
 // ---- Save and close, and Resume last session ----------------------------------
 
-// The sessions Save and close takes: Claude's, Codex's, OpenCode's and
-// Cursor's in a terminal. Not background runs, which have no tab, nor
-// sessions in a VS Code panel, which has no shell to close.
+// The sessions Save and close takes: Claude's, Codex's, OpenCode's,
+// Cursor's and Antigravity's in a terminal. Not background runs, which have no tab, nor
+// sessions in a VS Code panel or in Zed, which have no shell to close.
 const closable = (a) =>
   (a.app === 'claude' && !a.background && (!a.kind || a.kind === 'interactive') && (!a.entrypoint || a.entrypoint === 'cli')) ||
-  a.app === 'codex' ||
+  (a.app === 'codex' && !a.editor) ||
   a.app === 'opencode' ||
   a.app === 'cursor' ||
+  a.app === 'antigravity' ||
   (a.app === 'copilot' && a.entrypoint === 'cli');
 const working = (a) => a.status === 'busy' || a.status === 'shell';
 // Waiting to close once they're done: session ID -> its name.
@@ -414,7 +458,9 @@ async function saveAndClose(res, body) {
   const snap = await currentSnapshot();
   const open = snap.agents.filter(closable);
   const set = saved.save(
-    open.filter((a) => a.prompts > 0 && !a.completedAt).map((a) => ({ app: a.app, id: a.id, cwd: a.cwd, name: a.terminalTitle || a.title || a.name })),
+    open
+      .filter((a) => a.prompts > 0 && !a.completedAt)
+      .map((a) => ({ app: a.app, id: a.id, cwd: a.cwd, name: a.terminalTitle || a.title || a.name, claudeDir: a.claudeDir })),
     snap.now,
   );
   const failed = [];
@@ -450,7 +496,7 @@ async function resumeLast(res) {
     else {
       // The ID comes from the saved set, which only holds session IDs, each
       // safe in a command line (session-id.js).
-      const result = await openTab(s.cwd, sessionCommand(s.app, s.id));
+      const result = await openTab(s.cwd, sessionCommand(s.app, s.id, s.claudeDir));
       if (result.ok) opened++;
       else skipped.push({ name: s.name, why: result.error });
       // One at a time, so each tab opens before the next.
@@ -504,6 +550,29 @@ async function todoAction(res, id, name, body) {
       if (!opened.ok) return send(res, 500, opened);
       groups.carry(id, sessionId);
       result = todos.started(id, sessionId);
+    } else if (app === 'opencode' || app === 'cursor') {
+      // Their sessions are made first, named after the to-do where the app
+      // allows it, so the to-do knows which one it became.
+      if (!INSTALLED[app].installed()) {
+        return send(res, 400, { ok: false, error: app === 'opencode' ? "OpenCode isn't installed on this computer." : "Cursor CLI isn't installed on this computer." });
+      }
+      const made = app === 'opencode' ? await opencode.createSession({ cwd, title: todo.title }) : await cursor.createChat(cwd);
+      if (!made.ok) return send(res, 500, made);
+      const opened = await openTab(cwd, sessionCommand(app, made.id));
+      if (!opened.ok) return send(res, 500, opened);
+      groups.carry(id, made.id);
+      result = todos.started(id, made.id);
+    } else if (app === 'antigravity') {
+      if (!antigravity.installed()) return send(res, 400, { ok: false, error: "Antigravity isn't installed on this computer." });
+      const opened = await openTab(cwd, sessionCommand('antigravity'));
+      if (!opened.ok) return send(res, 500, opened);
+      // Antigravity picks its conversation's ID itself, when it's first asked
+      // something, so the to-do is linked to it then.
+      antigravity.expect(cwd, (conversationId) => {
+        todos.linked(id, conversationId);
+        groups.carry(id, conversationId);
+      });
+      result = todos.started(id, null);
     } else if (app === 'codex') {
       if (!codex.installed()) return send(res, 400, { ok: false, error: "Codex isn't installed on this computer." });
       const opened = await openTab(cwd, sessionCommand('codex'));
@@ -522,7 +591,7 @@ async function todoAction(res, id, name, body) {
       // session list. Straight double quotes become curly ones: Windows
       // PowerShell 5.1 mangles them in a program's arguments.
       const name = terminals.quote(todo.title.replace(/"/g, '”'));
-      const opened = await openTab(cwd, `${claudeCommand()} --session-id ${sessionId} --name ${name}`);
+      const opened = await openTab(cwd, claudeCommand(` --session-id ${sessionId} --name ${name}`));
       if (!opened.ok) return send(res, 500, opened);
       groups.carry(id, sessionId);
       result = todos.started(id, sessionId);
@@ -562,6 +631,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const result = settings.update(body);
       if (result.ok) configureApps();
+      if (result.ok && 'importMinutes' in body) ticketImport.schedule();
       // Every dashboard hears the answer to checking for updates, and a yes
       // checks now. Prereleases on or off needs no new check.
       if (result.ok && ('updateCheck' in body || 'updatePrereleases' in body)) {
@@ -579,6 +649,16 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
       return await trackerAction(res, trackerRoute[1], await readJson(req));
+    }
+
+    // Import now, from every tracker whose Import is on, or one just saved.
+    // Answers as the tracker list does, with how it went.
+    if (url.pathname === '/api/tickets/import') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+      if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
+      const body = await readJson(req);
+      const added = await ticketImport.run(typeof body?.id === 'string' ? body.id : null);
+      return send(res, 200, { ...trackersForPage(), added });
     }
 
     // A newer Tabherd's notes, and how to update this copy, for the update dialog.
@@ -615,16 +695,17 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    const resume = url.pathname.match(/^\/api\/history\/([0-9a-f-]{36})\/resume$/i);
+    const resume = url.pathname.match(/^\/api\/history\/([0-9a-f-]{36}|ses_[A-Za-z0-9]{10,60})\/resume$/i);
     if (resume) {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
       const past = history.find(resume[1]);
       if (!past) return send(res, 404, { ok: false, error: 'That session is not in the history.' });
+      if (past.app === 'zed') return send(res, 400, { ok: false, error: "Zed's threads are reopened in Zed, from its agent panel's history." });
       if (history.isLive(past.id)) return send(res, 409, { ok: false, error: 'That session is already running.' });
       if (!fs.existsSync(past.cwd)) return send(res, 400, { ok: false, error: `Its folder no longer exists: ${past.cwd}` });
-      // The ID comes from the history's own records, which only hold UUIDs.
-      const result = await openTab(past.cwd, sessionCommand(past.app || 'claude', past.id));
+      // The ID comes from the history's own records, which only hold session IDs.
+      const result = await openTab(past.cwd, sessionCommand(past.app || 'claude', past.id, past.claudeDir));
       return send(res, result.ok ? 200 : 500, result);
     }
 
@@ -805,6 +886,11 @@ async function main() {
     // Only once Settings says yes, and then once a day.
     checkForUpdates().catch(() => {});
     setInterval(() => checkForUpdates().catch(() => {}), 60 * 60 * 1000).unref();
+    // Only trackers whose Import is on are asked.
+    ticketImport.start(() => {
+      cached = null;
+      if (streams.size) pushSnapshot();
+    });
     if (process.argv.includes('--exit-when-idle')) {
       setInterval(() => !streams.size && Date.now() - lastRequestAt > IDLE_EXIT_MS && process.exit(0), 30000).unref();
     }

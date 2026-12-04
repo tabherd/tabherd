@@ -10,6 +10,7 @@
   'Shell running': 'Shell en ejecución',
   'At the prompt while a background shell task runs': 'Esperando en el prompt mientras se ejecuta una tarea de shell en segundo plano',
   Queued: 'En cola',
+  'Time spent working, waiting on you, queued and idle': 'Tiempo trabajando, esperándote, en cola e inactivo',
   'Waiting for the ones before it': 'Esperando a los anteriores',
   Idle: 'Inactiva',
   Starting: 'Iniciando',
@@ -24,6 +25,8 @@
   'A GitHub Copilot session': 'Una sesión de GitHub Copilot',
   'An OpenCode session': 'Una sesión de OpenCode',
   'A Cursor CLI session': 'Una sesión de Cursor CLI',
+  'An Antigravity CLI session': 'Una sesión de Antigravity CLI',
+  "A thread in Zed's agent panel": 'Un hilo del panel de agente de Zed',
   'A ComfyUI job': 'Un trabajo de ComfyUI',
   'From LocalAI': 'De LocalAI',
   'From Ollama': 'De Ollama',
@@ -71,9 +74,9 @@
   Minimize: 'Minimizar',
   Maximize: 'Maximizar',
   Restore: 'Restaurar',
-  'No Claude Code or Codex sessions are running.': 'No hay ninguna sesión de Claude Code ni de Codex en marcha.',
-  'Start one with <code>claude</code> or <code>codex</code> in any terminal and it will appear here within a few seconds.':
-    'Inicia una con <code>claude</code> o <code>codex</code> en cualquier terminal y aparecerá aquí en unos segundos.',
+  'No coding agent sessions are running.': 'No hay ninguna sesión de agentes de programación en marcha.',
+  'Start one in any terminal with <code>claude</code>, <code>codex</code>, <code>copilot</code>, <code>opencode</code> or <code>cursor-agent</code>, and it will appear here within a few seconds.':
+    'Inicia una en cualquier terminal con <code>claude</code>, <code>codex</code>, <code>copilot</code>, <code>opencode</code> o <code>cursor-agent</code> y aparecerá aquí en unos segundos.',
   'No sessions match this filter.': 'Ninguna sesión coincide con este filtro.',
   'Request failed ({status})': 'La solicitud falló ({status})',
 
@@ -270,6 +273,21 @@
   Title: 'Título',
   Notes: 'Notas',
   'Start with': 'Iniciar con',
+  'Claude accounts': 'Cuentas de Claude',
+  'Claude Code keeps each account it signs in to in a folder of its own, chosen with <code>CLAUDE_CONFIG_DIR</code>. Sessions in the default folder get cards. Choose more folders to watch them too.':
+    'Claude Code guarda cada cuenta con la que inicia sesión en una carpeta propia, elegida con <code>CLAUDE_CONFIG_DIR</code>. Las sesiones de la carpeta predeterminada tienen tarjeta. Elige más carpetas para seguirlas también.',
+  'Other folders:': 'Otras carpetas:',
+  'Add a folder': 'Añadir una carpeta',
+  'Full path of a Claude Code folder': 'Ruta completa de una carpeta de Claude Code',
+  'New Claude sessions use': 'Las sesiones nuevas de Claude usan',
+  "The folder, and so the account, that the repo menu and to-dos start Claude with. Resume uses each session's own.":
+    'La carpeta, y por tanto la cuenta, con la que el menú de repositorios y las tareas inician Claude. Reanudar usa la de cada sesión.',
+  'Stop watching it': 'Dejar de seguirla',
+  'Stop watching {folder}': 'Dejar de seguir {folder}',
+  'All accounts': 'Todas las cuentas',
+  'Show a Claude account': 'Mostrar una cuenta de Claude',
+  'Claude Code folder: {folder}': 'Carpeta de Claude Code: {folder}',
+  "That isn't a folder on this computer. Give its full path.": 'Esa no es una carpeta de este ordenador. Indica su ruta completa.',
   'As in Settings': 'Como en Configuración',
   'As in Settings ({app})': 'Como en Configuración ({app})',
   "Nothing here is sent to the session. To use it as a prompt, copy it in once it's started.":
@@ -390,6 +408,11 @@
   System: 'Sistema',
   Light: 'Claro',
   Dark: 'Oscuro',
+  'Status colours': 'Colores de estado',
+  Standard: 'Estándar',
+  'Colour-blind': 'Daltonismo',
+  'Colour-blind shows Working in blue and Needs you in orange, which red-green colour blindness keeps apart, and gives each status a shape of its own: a dot, a triangle, a ring and a square.':
+    'Daltonismo muestra Trabajando en azul y Te necesita en naranja, que el daltonismo rojo-verde distingue bien, y da a cada estado una forma propia: un punto, un triángulo, un anillo y un cuadrado.',
   'Card size': 'Tamaño de las tarjetas',
   'Fit content': 'Ajustar al contenido',
   Default: 'Predeterminado',
@@ -427,8 +450,8 @@
   'New sessions': 'Sesiones nuevas',
   'The app the repo menu opens, and to-dos start in unless they name one.': 'La app que abre el menú de repositorios, y en la que empiezan las tareas si no indican otra.',
   'Skip permission prompts': 'Omitir las preguntas de permisos',
-  'Sessions the dashboard opens run <code>claude --dangerously-skip-permissions</code>, or <code>codex --dangerously-bypass-approvals-and-sandbox</code>, so they edit files and run commands without asking. Only for folders you trust.':
-    'Las sesiones que abre el panel ejecutan <code>claude --dangerously-skip-permissions</code>, o <code>codex --dangerously-bypass-approvals-and-sandbox</code>, así que editan archivos y ejecutan comandos sin preguntar. Solo para carpetas de confianza.',
+  'Sessions the dashboard opens edit files and run commands without asking: <code>claude --dangerously-skip-permissions</code>, <code>codex --dangerously-bypass-approvals-and-sandbox</code>, <code>copilot --allow-all</code>, <code>opencode --auto</code>, <code>cursor-agent --force</code> or <code>agy --dangerously-skip-permissions</code>. Only for folders you trust.':
+    'Las sesiones que abre el panel editan archivos y ejecutan comandos sin preguntar: <code>claude --dangerously-skip-permissions</code>, <code>codex --dangerously-bypass-approvals-and-sandbox</code>, <code>copilot --allow-all</code>, <code>opencode --auto</code>, <code>cursor-agent --force</code> o <code>agy --dangerously-skip-permissions</code>. Solo para carpetas de confianza.',
   Terminal: 'Terminal',
   'Where the repo menu, Resume and to-dos open Claude. Automatic uses one this computer has.': 'Dónde abren Claude el menú de repositorios, Reanudar y las tareas. Automático usa uno que tenga este ordenador.',
   Automatic: 'Automático',
@@ -468,6 +491,26 @@
   '{keys}: not found in your trackers.': '{keys}: no se encontró en tus gestores.',
   '{key} taken off. Link it again with + Ticket.': 'Se quitó {key}. Vincúlalo de nuevo con + Ticket.',
   'Looking up tickets: {problem}': 'Al buscar tickets: {problem}',
+  // Importing to-dos from a tracker.
+  'Import to-dos': 'Importar tareas',
+  "Each ticket assigned to you that isn't done becomes a to-do, once. New ones keep coming in. A to-do you change or delete isn't made again.":
+    'Cada ticket asignado a ti que no esté hecho se convierte en una tarea, una sola vez. Los nuevos siguen llegando. Una tarea que cambies o borres no se vuelve a crear.',
+  'Its to-dos start in': 'Sus tareas empiezan en',
+  'Import every (minutes)': 'Importar cada (minutos)',
+  "Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.":
+    'Los gestores con Importar activado crean una tarea de cada ticket asignado a ti que no esté hecho, una sola vez. Una tarea que cambies o borres no se vuelve a crear.',
+  'Import now': 'Importar ahora',
+  'Importing…': 'Importando…',
+  'Imports to-dos': 'Importa tareas',
+  'Importing to-dos: {problem}': 'Al importar tareas: {problem}',
+  'Imports to-dos: nothing new, {time}': 'Importa tareas: nada nuevo, {time}',
+  'Imported {n} to-do {time}': 'Importó {n} tarea {time}',
+  'Imported {n} to-dos {time}': 'Importó {n} tareas {time}',
+  'Imported {n} to-do': 'Se importó {n} tarea',
+  'Imported {n} to-dos': 'Se importaron {n} tareas',
+  "gh couldn't list them.": 'gh no pudo listarlos.',
+  'Give a number of minutes, from 1 to 1440.': 'Indica un número de minutos, de 1 a 1440.',
+  "That isn't a folder on this computer. Give its full path, or leave it empty.": 'Esa no es una carpeta de este ordenador. Indica su ruta completa, o déjalo vacío.',
   // Complete's dialog, for a session with tickets.
   "It closes, once its turn ends if it's working, and History marks it complete. Its tickets can be updated first: nothing is posted to them unless it's ticked.":
     'Se cierra, cuando termine su turno si está trabajando, y el Historial la marca como completada. Antes se pueden actualizar sus tickets: no se publica nada en ellos si no está marcado.',
@@ -640,8 +683,8 @@
   'See the release': 'Ver la versión publicada',
   // ---- tour
   'Welcome to Tabherd': 'Te damos la bienvenida a Tabherd',
-  'Every Claude Code, Codex and Copilot session on this computer gets a card here, and a ding when it needs you.':
-    'Cada sesión de Claude Code, Codex y Copilot de este ordenador tiene aquí una tarjeta, y un aviso sonoro cuando te necesita.',
+  'Every Claude Code, Codex, Copilot, OpenCode, Cursor, Antigravity and Zed agent session on this computer gets a card here, and a ding when it needs you.':
+    'Cada sesión de Claude Code, Codex, Copilot, OpenCode, Cursor, Antigravity y del agente de Zed de este ordenador tiene aquí una tarjeta, y un aviso sonoro cuando te necesita.',
   'The one running now is on the page.': 'La que está en marcha ya está en la página.',
   'The {n} running now are on the page.': 'Las {n} que están en marcha ya están en la página.',
   'This is a quick look around: nothing on the page changes while it runs, and your sessions carry on as usual.':
@@ -708,7 +751,6 @@
   Download: 'Descarga',
   'Agent job': 'Trabajo de agente',
   Approval: 'Aprobación',
-  'Your answer': 'Tu respuesta',
   'Waiting for approval in LocalAI': 'Esperando aprobación en LocalAI',
   'Paused: reply to continue': 'En pausa: responde para continuar',
   'Its last turn failed': 'Su último turno falló',
@@ -729,6 +771,12 @@
   'Its session is already running.': 'Su sesión ya está en marcha.',
   "The Copilot CLI isn't installed on this computer.": 'La CLI de Copilot no está instalada en este ordenador.',
   "Codex isn't installed on this computer.": 'Codex no está instalado en este ordenador.',
+  "OpenCode isn't installed on this computer.": 'OpenCode no está instalado en este ordenador.',
+  "Cursor CLI isn't installed on this computer.": 'Cursor CLI no está instalado en este ordenador.',
+  "Antigravity isn't installed on this computer.": 'Antigravity no está instalado en este ordenador.',
+  'Your answer': 'Tu respuesta',
+  "Couldn't start OpenCode's background service.": 'No se pudo iniciar el servicio en segundo plano de OpenCode.',
+  "OpenCode didn't say which session it made.": 'OpenCode no dijo qué sesión creó.',
   'That session is not in the history.': 'Esa sesión no está en el historial.',
   'That session is already running.': 'Esa sesión ya está en marcha.',
   "That ComfyUI isn't answering.": 'Ese ComfyUI no responde.',

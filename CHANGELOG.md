@@ -2,6 +2,20 @@
 
 Notable changes in each release. Version numbers follow [Semantic Versioning](https://semver.org). The release build takes each release's notes from its section here.
 
+## 0.7.0-beta.1 - 2026-12-04
+
+A prerelease with everything since 0.6.1, to try before 0.7.0: cards for Zed's agent and for Antigravity's command-line agent, to-dos imported from trackers, OpenCode and Cursor CLI sessions started from to-dos and the repo menu, where each card's time went, and more than one Claude account. Tabherd also moves to its own organization on GitHub.
+
+- Tabherd has moved to its own organization on GitHub: [github.com/tabherd/tabherd](https://github.com/tabherd/tabherd), with its Homebrew tap at `tabherd/tap` (`brew install tabherd/tap/tabherd`). The old addresses forward to the new ones, so a copy installed before still finds its updates, and `brew upgrade` still works with the old tap.
+- Trackers can import to-dos: tick *Import to-dos* on a tracker in Settings → Tickets, and each ticket assigned to you there that isn't done becomes a to-do, with its title, description and ticket, and optionally a folder to start in. New tickets come in every 5 minutes, or as often as Settings → Tickets says, and **Import now** checks at once. A ticket is only ever imported once, so a to-do you change or delete stays that way. Works with Jira, Linear, GitHub Issues and Zendesk.
+- Threads of Zed's own agent get cards marked **Zed**, read from Zed's `threads.db` and `Zed.log`: *Working* from when a prompt is sent until the turn ends, and *Needs you* when a turn fails or, on macOS, when a thread waits for your approval. Go to window brings up Zed with the thread's folder, and closed threads are in History. Claude Code and Codex sessions that Zed's agent runs are tagged **Zed** rather than shown as background runs, and a Claude one no longer stays *Working* after its turn ends. Needs Node 22.15 or later, which the desktop app has.
+- Sessions opened by a dashboard that was started from inside Claude Code had no colour, because Claude Code's `NO_COLOR` carried into their tabs.
+- Sessions from Google Antigravity's command-line agent (`agy`) get cards: their status, including when they need your approval, the last prompt and reply, and the tool running. They're in History, Resume reopens them, and to-dos and the repo menu can start them. Needs Node 22.13 or later, which the desktop app has.
+- To-dos and the repo menu start OpenCode and Cursor CLI sessions too: choose them in Settings → New sessions, the repo menu, or a to-do's **Start with**. A to-do's session is made before its window opens, so the to-do knows it from the start, and an OpenCode session is titled after the to-do.
+- OpenCode's closed sessions stay in History after the dashboard restarts, including those that closed while it wasn't running, and Resume works on them.
+- Each card shows where its time went, such as *Working 1h 12m · Needs you 4m · Idle 38m*, kept up to date. A Claude session's working time comes from the turn times Claude logs, so it's right from the first look; the rest are added up from what Tabherd sees and kept across restarts. ComfyUI jobs show their time queued.
+- Sessions from more than one Claude account: Settings → Claude accounts lists your other `~/.claude-*` folders to watch, and takes any other Claude Code folder by its path. Each Claude card and History entry then says which folder it's in, a list in the header shows one account's sessions, and you choose the account new Claude sessions start with. Resume uses each session's own.
+
 ## 0.6.1 - 2026-11-26
 
 Fixes for 0.6.0. Coming from 0.5.0? [0.6.0's notes](https://github.com/tleeadams/tabherd/releases/tag/v0.6.0) have what's new: the desktop app on macOS and Linux, OpenCode and Cursor CLI, tickets on cards, **Complete**, update alerts, and npm.

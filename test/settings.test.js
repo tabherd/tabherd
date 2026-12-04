@@ -27,6 +27,8 @@ test('defaults are safe', () => {
     todoStartFolder: '',
     terminal: 'auto',
     newSessionApp: 'claude',
+    claudeFolders: [],
+    newSessionClaude: '',
     comfyUrl: '',
     localaiUrl: '',
     localaiKey: '',
@@ -37,7 +39,14 @@ test('defaults are safe', () => {
     updateCheck: null,
     updatePrereleases: false,
     trackers: [],
+    importMinutes: 5,
   });
+});
+
+test('imports run every 1 to 1440 whole minutes', () => {
+  assert.equal(settings.update({ importMinutes: 15 }).settings.importMinutes, 15);
+  for (const bad of [0, 1441, 2.5, '10', null]) assert.equal(settings.update({ importMinutes: bad }).error, 'Give a number of minutes, from 1 to 1440.', String(bad));
+  assert.equal(settings.update({ importMinutes: 5 }).ok, true);
 });
 
 test('checking for updates is a yes or a no, once asked, and prereleases are too', () => {
@@ -60,8 +69,11 @@ test("other apps' addresses must be web addresses, and LocalAI's key one line", 
   assert.equal(settings.update({ comfyUrl: '', localaiUrl: '', localaiKey: '' }).ok, true);
 });
 
-test('new sessions start in Claude or Codex, nothing else', () => {
+test('new sessions start in Claude, Codex or Copilot, nothing else', () => {
   assert.equal(settings.update({ newSessionApp: 'codex' }).settings.newSessionApp, 'codex');
+  assert.equal(settings.update({ newSessionApp: 'copilot' }).settings.newSessionApp, 'copilot');
+  assert.equal(settings.update({ newSessionApp: 'opencode' }).settings.newSessionApp, 'opencode');
+  assert.equal(settings.update({ newSessionApp: 'cursor' }).settings.newSessionApp, 'cursor');
   assert.equal(settings.update({ newSessionApp: 'bash' }).ok, false);
   assert.equal(settings.update({ newSessionApp: 'claude' }).settings.newSessionApp, 'claude');
 });

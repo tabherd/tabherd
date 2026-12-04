@@ -35,6 +35,7 @@
     </nav>
     <div class="view-filters">
       <select id="app-filter" class="view-select" aria-label="Show sessions from" hidden></select>
+      <select id="account-filter" class="view-select" aria-label="Show a Claude account" hidden></select>
       <select id="group-filter" class="view-select" aria-label="Show a group" hidden></select>
     </div>
     <button type="button" id="todo-new" class="todo-new" title="New to-do: a task to start a Claude session for later" aria-haspopup="dialog" aria-controls="todo-dialog">
@@ -117,8 +118,8 @@
     </div>
     <div id="list" class="list"></div>
     <div id="empty" class="empty" hidden>
-      <p class="empty-title">No Claude Code or Codex sessions are running.</p>
-      <p data-i18n>Start one with <code>claude</code> or <code>codex</code> in any terminal and it will appear here within a few seconds.</p>
+      <p class="empty-title">No coding agent sessions are running.</p>
+      <p data-i18n>Start one in any terminal with <code>claude</code>, <code>codex</code>, <code>copilot</code>, <code>opencode</code> or <code>cursor-agent</code>, and it will appear here within a few seconds.</p>
     </div>
   </main>
 
@@ -137,6 +138,9 @@
         <label><input type="radio" name="repos-app" value="claude">Claude</label>
         <label><input type="radio" name="repos-app" value="codex">Codex</label>
         <label><input type="radio" name="repos-app" value="copilot">Copilot</label>
+        <label><input type="radio" name="repos-app" value="opencode">OpenCode</label>
+        <label><input type="radio" name="repos-app" value="cursor">Cursor</label>
+        <label><input type="radio" name="repos-app" value="antigravity">Antigravity</label>
       </div>
     </div>
     <nav id="repos-tree" class="tree" aria-label="Repositories"></nav>
@@ -185,6 +189,20 @@
                 <label><input type="radio" name="theme" value="light">Light</label>
                 <label><input type="radio" name="theme" value="dark">Dark</label>
               </div>
+            </fieldset>
+            <fieldset>
+              <legend>Status colours</legend>
+              <div class="segmented">
+                <label><input type="radio" name="colors" value="standard">Standard</label>
+                <label><input type="radio" name="colors" value="color-blind">Colour-blind</label>
+              </div>
+              <p class="status-sample" aria-hidden="true">
+                <span class="badge s-busy"><span class="dot"></span>Working</span>
+                <span class="badge s-waiting"><span class="dot"></span>Needs you</span>
+                <span class="badge s-idle"><span class="dot"></span>Idle</span>
+                <span class="badge s-shell"><span class="dot"></span>Shell running</span>
+              </p>
+              <p class="settings-help">Colour-blind shows Working in blue and Needs you in orange, which red-green colour blindness keeps apart, and gives each status a shape of its own: a dot, a triangle, a ring and a square.</p>
             </fieldset>
             <fieldset>
               <legend>Card size</legend>
@@ -272,6 +290,32 @@
               </label>
             </fieldset>
           </section>
+          <section class="settings-section" id="settings-claude-accounts" data-title="Claude accounts">
+            <fieldset>
+              <legend>Claude accounts</legend>
+              <p class="settings-help" data-i18n>Claude Code keeps each account it signs in to in a folder of its own, chosen with <code>CLAUDE_CONFIG_DIR</code>. Sessions in the default folder get cards. Choose more folders to watch them too.</p>
+              <label class="choice">
+                <input type="checkbox" checked disabled>
+                <span class="choice-text"><b id="claude-default-name"></b><span id="claude-default-path"></span></span>
+              </label>
+              <div id="claude-found"></div>
+              <div id="claude-extra-field" hidden>
+                <p class="settings-help">Other folders:</p>
+                <ul id="claude-extra" class="excluded"></ul>
+              </div>
+              <label class="field">
+                <span>Add a folder</span>
+                <input id="claude-add" type="text" placeholder="Full path of a Claude Code folder" autocomplete="off" spellcheck="false">
+              </label>
+              <div id="claude-new-field" hidden>
+                <label class="field">
+                  <span>New Claude sessions use</span>
+                  <select id="claude-new"></select>
+                </label>
+                <p class="settings-help">The folder, and so the account, that the repo menu and to-dos start Claude with. Resume uses each session's own.</p>
+              </div>
+            </fieldset>
+          </section>
           <section class="settings-section" id="settings-new-sessions" data-title="New sessions">
             <fieldset>
               <legend>New sessions</legend>
@@ -280,12 +324,15 @@
                   <label><input type="radio" name="new-app" value="claude">Claude</label>
                   <label><input type="radio" name="new-app" value="codex">Codex</label>
                   <label><input type="radio" name="new-app" value="copilot">Copilot</label>
+                  <label><input type="radio" name="new-app" value="opencode">OpenCode</label>
+                  <label><input type="radio" name="new-app" value="cursor">Cursor</label>
+                  <label><input type="radio" name="new-app" value="antigravity">Antigravity</label>
                 </div>
                 <p class="settings-help">The app the repo menu opens, and to-dos start in unless they name one.</p>
               </div>
               <label class="choice">
                 <input type="checkbox" id="skip-permissions">
-                <span class="choice-text"><b>Skip permission prompts</b><span data-i18n>Sessions the dashboard opens run <code>claude --dangerously-skip-permissions</code>, or <code>codex --dangerously-bypass-approvals-and-sandbox</code>, so they edit files and run commands without asking. Only for folders you trust.</span></span>
+                <span class="choice-text"><b>Skip permission prompts</b><span data-i18n>Sessions the dashboard opens edit files and run commands without asking: <code>claude --dangerously-skip-permissions</code>, <code>codex --dangerously-bypass-approvals-and-sandbox</code>, <code>copilot --allow-all</code>, <code>opencode --auto</code>, <code>cursor-agent --force</code> or <code>agy --dangerously-skip-permissions</code>. Only for folders you trust.</span></span>
               </label>
               <div id="terminal-setting" hidden>
                 <label class="field">
@@ -340,6 +387,14 @@
               <ul id="tracker-list" class="filter-list"></ul>
               <div class="filter-list-actions">
                 <button type="button" id="tracker-add" class="btn">Add a tracker</button>
+              </div>
+              <div id="ticket-import" hidden>
+                <label class="field">
+                  <span>Import every (minutes)</span>
+                  <input id="import-minutes" type="number" min="1" max="1440" step="1">
+                </label>
+                <p class="settings-help">Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.</p>
+                <button type="button" id="import-now" class="btn">Import now</button>
               </div>
               <p id="tracker-protection" class="settings-help tracker-protection"></p>
             </fieldset>
@@ -422,6 +477,9 @@
           <option value="claude">Claude</option>
           <option value="codex">Codex</option>
           <option value="copilot">Copilot</option>
+          <option value="opencode">OpenCode</option>
+          <option value="cursor">Cursor</option>
+          <option value="antigravity">Antigravity</option>
         </select>
       </label>
       <label id="todo-tickets-field" class="field" hidden>
@@ -515,6 +573,14 @@
         <input id="tracker-prefixes" type="text" autocomplete="off" spellcheck="false" placeholder="ABC, OPS">
       </label>
       <p id="tracker-help" class="settings-help tracker-help"></p>
+      <label class="choice">
+        <input type="checkbox" id="tracker-import">
+        <span class="choice-text"><b>Import to-dos</b><span>Each ticket assigned to you that isn't done becomes a to-do, once. New ones keep coming in. A to-do you change or delete isn't made again.</span></span>
+      </label>
+      <label class="field" id="tracker-import-folder-field">
+        <span>Its to-dos start in</span>
+        <input id="tracker-import-folder" type="text" autocomplete="off" spellcheck="false">
+      </label>
       <div class="confirm-actions">
         <button type="button" id="tracker-cancel" class="btn">Cancel</button>
         <button type="submit" id="tracker-save" class="btn btn-primary">Add tracker</button>

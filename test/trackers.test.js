@@ -2,7 +2,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 const http = require('http');
+const os = require('os');
+const path = require('path');
 const trackers = require('../lib/trackers');
 
 const JIRA = { type: 'jira', name: 'Work Jira', url: 'https://example.atlassian.net', email: 'me@example.com', token: 'jira-token', prefixes: ['abc', 'OPS'] };
@@ -93,4 +96,121 @@ test("GitHub's Test asks gh, and says what to do if it can't", async () => {
   assert.match((await trackers.test(gh)).error, /gh auth login/);
   trackers.useGh(async () => ({ ok: false, missing: true, stdout: '' }));
   assert.match((await trackers.test(gh)).error, /cli\.github\.com/);
+});
+
+test("a tracker's Import is off at first, and its folder must be one on this computer", () => {
+  const plain = trackers.save([], JIRA).tracker;
+  assert.deepEqual([plain.import, plain.importFolder], [false, '']);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tabherd-import-'));
+  const on = trackers.save([], { ...JIRA, import: true, importFolder: dir }).tracker;
+  assert.deepEqual([on.import, on.importFolder], [true, path.resolve(dir)]);
+  assert.equal(trackers.save([], { ...JIRA, importFolder: '~' }).tracker.importFolder, os.homedir(), '~ is the home folder');
+  for (const folder of [path.join(dir, 'missing'), 'relative/path']) {
+    assert.match(trackers.save([], { ...JIRA, importFolder: folder }).error, /isn't a folder/);
+  }
+  // Once saved, a folder that's gone doesn't lose the tracker.
+  fs.rmSync(dir, { recursive: true });
+  assert.equal(trackers.cleanList([on])[0].importFolder, path.resolve(dir));
+});
+
+// Each system's search for what's assigned to you, answering as its
+// documentation says, and keeping what was asked.
+function searchStandIn() {
+  const asked = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      asked.push({ method: req.method, url: req.url, body: body ? JSON.parse(body) : null });
+      const reply = (status, data) => {
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(data));
+      };
+      const issue = (key, name, category) => ({ key, fields: { summary: `Fix ${key}`, status: { name, statusCategory: { key: category } }, assignee: { displayName: 'Ada' } } });
+      if (req.url === '/cloud/rest/api/3/search/jql') return reply(200, { issues: [issue('ABC-2', 'In Progress', 'indeterminate'), issue('ABC-1', 'To Do', 'new'), { key: 'not a key' }], isLast: true });
+      if (req.url === '/dc/rest/api/2/search') return reply(200, { issues: [issue('OPS-7', 'Open', 'new')], total: 1 });
+      if (req.url === '/badproject/rest/api/3/search/jql') return reply(400, { errorMessages: ["The value 'NOPE' does not exist for the field 'project'."] });
+      if (req.url === '/linear') {
+        if (req.headers.authorization !== 'lin_api_ok') return reply(400, { errors: [{ message: 'Authentication required, not authenticated' }] });
+        const node = { identifier: 'ENG-42', title: 'Tidy the CSS', url: 'https://linear.app/acme/issue/ENG-42/tidy', state: { name: 'Backlog', type: 'backlog' }, assignee: { name: 'Lin' } };
+        return reply(200, { data: { viewer: { assignedIssues: { nodes: [node] } } } });
+      }
+      if (req.url.startsWith('/zd/api/v2/search.json?')) {
+        return reply(200, { results: [{ id: 4567, result_type: 'ticket', subject: 'Refund', status: 'open' }, { id: 9, result_type: 'user', name: 'Not a ticket' }] });
+      }
+      reply(404, {});
+    });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, asked, base: `http://127.0.0.1:${server.address().port}` })));
+}
+
+test("each tracker is asked for what's assigned to you and not done", async () => {
+  const s = await searchStandIn();
+  trackers.endpoints.linear = `${s.base}/linear`;
+  const t = (fields) => trackers.save([], fields).tracker;
+  try {
+    const cloud = await trackers.assigned(t({ ...JIRA, url: `${s.base}/cloud` }));
+    assert.deepEqual(
+      cloud.tickets.map((x) => [x.key, x.category]),
+      [
+        ['ABC-2', 'progress'],
+        ['ABC-1', 'todo'],
+      ],
+      'newest updated first, as Jira gave them',
+    );
+    const cloudAsked = s.asked.find((a) => a.url.endsWith('/search/jql'));
+    assert.equal(cloudAsked.method, 'POST');
+    assert.equal(cloudAsked.body.jql, 'assignee = currentUser() AND statusCategory != Done AND project in ("ABC", "OPS") ORDER BY updated DESC');
+    assert.deepEqual([cloudAsked.body.fields, cloudAsked.body.maxResults], [['summary', 'status', 'assignee'], 100]);
+    const dc = await trackers.assigned(t({ ...JIRA, url: `${s.base}/dc`, email: '', prefixes: [] }));
+    assert.deepEqual(
+      dc.tickets.map((x) => x.key),
+      ['OPS-7'],
+      'Data Center searches at version 2',
+    );
+    assert.equal(s.asked.find((a) => a.url === '/dc/rest/api/2/search').body.jql, 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC', 'no prefixes, every project');
+    assert.equal((await trackers.assigned(t({ ...JIRA, url: `${s.base}/badproject` }))).error, "Jira answered 400: The value 'NOPE' does not exist for the field 'project'.");
+
+    const linear = await trackers.assigned(t({ type: 'linear', name: 'L', token: 'lin_api_ok', prefixes: ['ENG'] }));
+    assert.deepEqual(linear.tickets, [{ key: 'ENG-42', title: 'Tidy the CSS', status: 'Backlog', category: 'todo', assignee: 'Lin', url: 'https://linear.app/acme/issue/ENG-42/tidy' }]);
+    const linearAsked = s.asked.find((a) => a.url === '/linear').body;
+    assert.match(linearAsked.query, /viewer \{ assignedIssues\(first: \$first, orderBy: updatedAt, filter: \$filter\)/);
+    assert.deepEqual(linearAsked.variables, { first: 100, filter: { state: { type: { nin: ['completed', 'canceled', 'duplicate'] } }, team: { key: { in: ['ENG'] } } } });
+    assert.deepEqual(await trackers.assigned(t({ type: 'linear', name: 'L', token: 'bad' })), { ok: false, auth: true, error: 'It refused the sign-in. Check its token.' });
+
+    const zd = await trackers.assigned(t({ type: 'zendesk', name: 'Z', url: `${s.base}/zd`, email: 'me@example.com', token: 'z' }));
+    assert.deepEqual(
+      zd.tickets.map((x) => [x.key, x.status]),
+      [['#4567', 'Open']],
+      'only tickets, not other results',
+    );
+    const zdUrl = new URL(s.asked.find((a) => a.url.startsWith('/zd/')).url, s.base);
+    assert.equal(zdUrl.searchParams.get('query'), 'type:ticket assignee:me status<solved');
+    assert.deepEqual([zdUrl.searchParams.get('sort_by'), zdUrl.searchParams.get('sort_order')], ['updated_at', 'desc']);
+
+    assert.deepEqual(await trackers.assigned(t({ ...JIRA, token: '' })), { ok: false, auth: true, error: 'Set its token first.' });
+  } finally {
+    s.server.close();
+  }
+});
+
+test("GitHub's assigned issues come from gh, without pull requests, their keys in lower case", async () => {
+  const gh = trackers.save([], { type: 'github', name: 'GitHub' }).tracker;
+  let args = null;
+  trackers.useGh(async (a) => {
+    args = a;
+    return {
+      ok: true,
+      stdout: JSON.stringify([
+        { number: 5, title: 'Crash on start', state: 'open', state_reason: null, repo: 'Octo/App', assignee: { login: 'octocat' } },
+        { number: 6, title: 'A pull request', state: 'open', repo: 'octo/app', pull_request: {} },
+      ]),
+    };
+  });
+  const r = await trackers.assigned(gh);
+  assert.deepEqual(r.tickets, [{ key: 'octo/app#5', title: 'Crash on start', status: 'Open', category: 'progress', assignee: 'octocat', url: 'https://github.com/octo/app/issues/5', pullRequest: false }]);
+  assert.deepEqual(args.slice(0, 10), ['api', '-X', 'GET', 'issues', '-f', 'filter=assigned', '-f', 'state=open', '-f', 'sort=updated']);
+  assert.ok(args[args.indexOf('--jq') + 1].includes('select(.pull_request == null)'), 'pull requests are left out before they leave gh');
+  trackers.useGh(async () => ({ ok: false, stdout: '', stderr: 'HTTP 401: Bad credentials' }));
+  assert.deepEqual(await trackers.assigned(gh), { ok: false, auth: true, error: "gh isn't signed in. Run gh auth login." });
 });
