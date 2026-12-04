@@ -27,6 +27,9 @@
   'A Cursor CLI session': 'Una sesión de Cursor CLI',
   'An Antigravity CLI session': 'Una sesión de Antigravity CLI',
   "A thread in Zed's agent panel": 'Un hilo del panel de agente de Zed',
+  "A thread in Herdbell Editor's agent panel": 'Un hilo del panel de agente de Herdbell Editor',
+  'A thread from an app that writes Herdbell status files': 'Un hilo de una aplicación que escribe archivos de estado de Herdbell',
+  'Agent: {agent}': 'Agente: {agent}',
   'A ComfyUI job': 'Un trabajo de ComfyUI',
   'From LocalAI': 'De LocalAI',
   'From Ollama': 'De Ollama',
@@ -140,6 +143,7 @@
   'Take this off the dashboard': 'Quitarlo del panel',
   'Stopped {name}': 'Se detuvo {name}',
   'Cancelled {name}': 'Se canceló {name}',
+  "Cancelled {name}'s turn": 'Se canceló el turno de {name}',
   'Unloaded {name}': 'Se liberó {name}',
   '{label}?': '¿{label}?',
   'Git branch': 'Rama de git',
@@ -202,6 +206,8 @@
     'Esto interrumpe su turno actual y cierra OpenCode en su ventana, PID {pid}. Se pierde lo que el turno no haya terminado.',
   "This interrupts its current turn. What the turn hasn't finished is lost. Its window isn't known, so close that yourself.":
     'Esto interrumpe su turno actual. Se pierde lo que el turno no haya terminado. No se sabe cuál es su ventana, así que ciérrala tú.',
+  "This cancels its current turn, through {app}. What the turn hasn't finished is lost.":
+    'Esto cancela su turno actual, a través de {app}. Se pierde lo que el turno no haya terminado.',
   'You can reopen the conversation later with:': 'Puedes volver a abrir la conversación más tarde con:',
   'Stop agent': 'Detener agente',
   'Interrupted {name}. Close its window to end it.': 'Se interrumpió {name}. Cierra su ventana para terminarla.',
@@ -389,6 +395,7 @@
     'Sesiones cerradas en los últimos 30 días. Reanudar abre una pestaña del terminal en la carpeta de la sesión y sigue la conversación.',
   Resume: 'Reanudar',
   'Open a terminal tab in its folder and continue the conversation': 'Abrir una pestaña del terminal en su carpeta y seguir la conversación',
+  'Open it in {app}': 'Abrirlo en {app}',
   'Ran in the background, with claude -p': 'Se ejecutó en segundo plano, con claude -p',
   '{n} closed session': '{n} sesión cerrada',
   '{n} closed sessions': '{n} sesiones cerradas',
@@ -794,4 +801,8 @@
   'A group needs a name.': 'Un grupo necesita un nombre.',
   'That group no longer exists.': 'Ese grupo ya no existe.',
   'A to-do needs a title.': 'Una tarea necesita un título.',
+  "It's waiting for your approval or answer. Use Go to window and answer it first.":
+    'Está esperando tu aprobación o tu respuesta. Usa Ir a la ventana y responde primero.',
+  "That link isn't a URL, so it wasn't opened.": 'Ese enlace no es una URL, así que no se abrió.',
+  'It has no link to open it again with.': 'No tiene ningún enlace con el que volver a abrirlo.',
 };

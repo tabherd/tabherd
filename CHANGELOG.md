@@ -2,6 +2,10 @@
 
 Notable changes in each release. Version numbers follow [Semantic Versioning](https://semver.org). The release build takes each release's notes from its section here.
 
+## Unreleased
+
+- Tabherd reads [Herdbell](https://github.com/tabherd/herdbell), the status files that bells write: programs that run coding agents and say exactly what each thread is doing. Each thread gets a card, marked **Herdbell Editor** or with the bell's name, with its agent, the bell's version, and its state: *Working*, *Needs you* with the tool waiting for approval or a failed turn's error, or *Idle*. Go to window, Catch up and Stop work as the bell's file says, only while the bell runs: its link is opened only if it's a URL with a scheme that doesn't open files or run what it's given, and its commands run directly, never through a shell. A file left by a bell that crashed is skipped, even once its process ID is another program's, if it says when the bell started. Herdbell Editor's threads also get their model, last prompt and reply, and tools from its `threads.db`, and are in History, where Resume opens one again, starting Herdbell Editor if it isn't running. See [Herdbell](README.md#herdbell).
+
 ## 0.7.0-beta.1 - 2026-12-04
 
 A prerelease with everything since 0.6.1, to try before 0.7.0: cards for Zed's agent and for Antigravity's command-line agent, to-dos imported from trackers, OpenCode and Cursor CLI sessions started from to-dos and the repo menu, where each card's time went, and more than one Claude account. Tabherd also moves to its own organization on GitHub.

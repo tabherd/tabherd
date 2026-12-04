@@ -102,7 +102,23 @@ const PERMISSION_MODES = {
   'never-ask': tr('never asks'),
 };
 // Which app each session is, on its card and in the history.
-const APPS = { claude: 'Claude', codex: 'Codex', copilot: 'Copilot', opencode: 'OpenCode', cursor: 'Cursor', antigravity: 'Antigravity', zed: 'Zed', comfy: 'Comfy', localai: 'LocalAI', ollama: 'Ollama', lmstudio: 'LM Studio', llamacpp: 'llama.cpp' };
+// Herdbell is any other bell, whose own name is on its cards.
+const APPS = {
+  claude: 'Claude',
+  codex: 'Codex',
+  copilot: 'Copilot',
+  opencode: 'OpenCode',
+  cursor: 'Cursor',
+  antigravity: 'Antigravity',
+  zed: 'Zed',
+  'herdbell-editor': 'Herdbell Editor',
+  herdbell: 'Herdbell',
+  comfy: 'Comfy',
+  localai: 'LocalAI',
+  ollama: 'Ollama',
+  lmstudio: 'LM Studio',
+  llamacpp: 'llama.cpp',
+};
 // Cards for things other than sessions: ComfyUI's jobs, LocalAI's models,
 // downloads and chats, and the other model servers' loaded models.
 const isItem = (a) => ['comfy', 'localai', 'ollama', 'lmstudio', 'llamacpp'].includes(a.app);
@@ -114,13 +130,19 @@ const APP_HINTS = {
   cursor: tr('A Cursor CLI session'),
   antigravity: tr('An Antigravity CLI session'),
   zed: tr("A thread in Zed's agent panel"),
+  'herdbell-editor': tr("A thread in Herdbell Editor's agent panel"),
+  herdbell: tr('A thread from an app that writes Herdbell status files'),
   comfy: tr('A ComfyUI job'),
   localai: tr('From LocalAI'),
   ollama: tr('From Ollama'),
   lmstudio: tr('From LM Studio'),
   llamacpp: tr("From llama.cpp's server"),
 };
-const appTag = (x) => el('span', { class: `app app-${x.app || 'claude'}`, title: APP_HINTS[x.app] || APP_HINTS.claude }, APPS[x.app] || APPS.claude);
+const appTag = (x) =>
+  el('span', { class: `app app-${x.app || 'claude'}`, title: APP_HINTS[x.app] || APP_HINTS.claude }, (x.app === 'herdbell' && x.bell) || APPS[x.app] || APPS.claude);
+// The apps whose sessions run inside an editor, by the name a card's
+// entrypoint gives them. Any other bell goes by its own.
+const EDITORS = { zed: 'Zed', 'herdbell-editor': 'Herdbell Editor' };
 // Which Claude account a Claude session is in, by its Claude Code folder's
 // name, once more than one folder is watched.
 function accountTag(x) {
@@ -272,8 +294,9 @@ const resumeCommand = (a) => `cd "${a.cwd}"; ${(RESUME[a.app] || RESUME.claude)(
 // same goes for Zed's threads, and the Claude Code and Codex sessions Zed runs.
 const inVsCode = (a) => a.app === 'copilot' && a.entrypoint === 'vscode';
 const inEditor = (a) => inVsCode(a) || a.app === 'zed' || a.editor === 'zed';
-// Zed's threads are reopened in Zed, not from a terminal.
-const resumable = (a) => a.app !== 'zed';
+// Zed's threads are reopened in Zed, not from a terminal, and a bell's
+// through its link.
+const resumable = (a) => !['zed', 'herdbell-editor', 'herdbell'].includes(a.app);
 
 function toast(message, isError) {
   const t = $('toast');
@@ -338,12 +361,19 @@ const post = (agent, action) => api(`/api/agents/${encodeURIComponent(agent.id)}
 // The server says whether this computer has a terminal it can drive. A Codex
 // session's window is known once its tab's title names it.
 // A background run, with `claude -p`, has no window.
-// Other apps' cards say which buttons they have.
+// Other apps' cards say which buttons they have. A bell's thread has those
+// its status file offers, which need no terminal.
+const canDo = (a, action) => (a.actions || []).includes(action);
 const canFocus = (a) =>
-  Boolean(snap?.terminals) && !a.background && Boolean(a.pid) && (a.actions ? a.actions.includes('focus') : !a.kind || a.kind === 'interactive');
+  a.bell
+    ? canDo(a, 'focus')
+    : Boolean(snap?.terminals) && !a.background && Boolean(a.pid) && (a.actions ? a.actions.includes('focus') : !a.kind || a.kind === 'interactive');
 // Codex and OpenCode take Catch up's prompt through their own services, so
 // they don't need the window; Claude's is typed into the window.
-const canCatchUp = (a) => !inEditor(a) &&(a.app === 'codex' || a.app === 'opencode' ? !a.kind || a.kind === 'interactive' : canFocus(a));
+const canCatchUp = (a) =>
+  a.bell ? canDo(a, 'catch-up') : !inEditor(a) && (a.app === 'codex' || a.app === 'opencode' ? !a.kind || a.kind === 'interactive' : canFocus(a));
+// A bell's Stop cancels the thread's turn, through its status file.
+const canStop = (a) => !a.bell || canDo(a, 'stop');
 // The app a to-do starts: its own choice, or the one Settings names.
 const todoApp = (t) => t.app || snap?.newSessionApp || 'claude';
 
@@ -372,10 +402,12 @@ async function catchUp(a, button) {
   try {
     const r = await post(a, 'catch-up');
     // A Codex session's window may not be known, which isn't worth a mention.
-    const where = r.raised || (a.app === 'codex' && !a.pid) ? '' : ` ${tr('Its window stayed in the background.')}`;
+    // A bell is sent the prompt without its window, and does with it what its
+    // agent does.
+    const where = r.raised || a.bell || (a.app === 'codex' && !a.pid) ? '' : ` ${tr('Its window stayed in the background.')}`;
     const name = displayName(a);
     const asked =
-      a.status !== 'busy'
+      a.status !== 'busy' || a.bell
         ? tr('Asked {name} to catch you up.', { name })
         : a.app === 'codex'
           ? tr('Queued for {name}. It will answer after its current turn.', { name })
@@ -809,7 +841,7 @@ function actions(a) {
                 title: tr('Mark it complete and close it. A working session finishes its turn first.'),
               })
             : null,
-          btn(tr('Stop…'), () => confirmStop(a), 'btn-stop'),
+          canStop(a) ? btn(tr('Stop…'), () => confirmStop(a), 'btn-stop') : null,
         ),
   );
 }
@@ -895,7 +927,16 @@ function keepTicks(rows) {
 // The comment a ticket is offered: the session that did the work, what it
 // said last, and its pull requests. It goes to the ticket as written, so
 // it's in English, and can be changed before it's posted.
-const APP_NAMES = { claude: 'Claude Code', codex: 'Codex', copilot: 'GitHub Copilot', opencode: 'OpenCode', cursor: 'Cursor CLI', antigravity: 'Antigravity CLI', zed: "Zed's agent" };
+const APP_NAMES = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  copilot: 'GitHub Copilot',
+  opencode: 'OpenCode',
+  cursor: 'Cursor CLI',
+  antigravity: 'Antigravity CLI',
+  zed: "Zed's agent",
+  'herdbell-editor': 'Herdbell Editor',
+};
 function doneComment(a) {
   const said = (a.recap?.text || a.lastReply?.text || '').trim();
   const parts = [`Done in a ${APP_NAMES[a.app] || 'coding'} session (${displayName(a)})${said ? `: ${said}` : '.'}`];
@@ -1143,7 +1184,14 @@ function card(a) {
   if (a.background) {
     tags.push(el('span', { class: 'tag background', title: tr('Running in the background ({how}), with no window', { how: a.entrypoint }), text: tr('Background') }));
   }
-  else if (a.entrypoint && a.entrypoint !== 'cli') tags.push(el('span', { class: 'tag', text: a.entrypoint === 'zed' ? 'Zed' : a.entrypoint }));
+  // Claude Code or Codex run by an editor or a bell: its name, and the bell's
+  // version when it's one.
+  else if (a.entrypoint && a.entrypoint !== 'cli') {
+    const host = EDITORS[a.entrypoint] || a.entrypoint;
+    tags.push(el('span', { class: 'tag', title: a.bellVersion ? `${host} ${a.bellVersion}` : null, text: host }));
+  }
+  // The agent running a bell's thread, such as zed or claude-code.
+  if (a.agentName) tags.push(el('span', { class: 'tag', title: tr('Agent: {agent}', { agent: a.agentName }), text: a.agentName }));
   const perm = PERMISSION_MODES[a.permissionMode];
   if (perm) tags.push(el('span', { class: 'tag', title: tr('Permission mode: {mode}', { mode: a.permissionMode }), text: perm }));
   if (a.version) tags.push(el('span', { text: `v${a.version}` }));
@@ -2626,8 +2674,10 @@ function confirmStop(a) {
   $('confirm-name').textContent = displayName(a);
   // Codex and OpenCode run the session in a background service: Stop
   // interrupts its turn there, then ends the app in its window, if that's known.
-  $('confirm-what').textContent =
-    a.app !== 'codex' && a.app !== 'opencode'
+  // A bell's Stop cancels its thread's turn, and the thread stays open.
+  $('confirm-what').textContent = a.bell
+    ? tr("This cancels its current turn, through {app}. What the turn hasn't finished is lost.", { app: EDITORS[a.bell] || a.bell })
+    : a.app !== 'codex' && a.app !== 'opencode'
       ? tr("This force-ends PID {pid} along with its shells and MCP servers. Anything the current turn hasn't saved is lost.", { pid: a.pid })
       : a.pid
         ? a.app === 'codex'
@@ -2635,13 +2685,15 @@ function confirmStop(a) {
           : tr("This interrupts its current turn and ends OpenCode in its window, PID {pid}. What the turn hasn't finished is lost.", { pid: a.pid })
         : tr("This interrupts its current turn. What the turn hasn't finished is lost. Its window isn't known, so close that yourself.");
   $('confirm-resume').textContent = resumeCommand(a);
+  $('confirm-reopen').hidden = $('confirm-resume').hidden = Boolean(a.bell);
   dialog.returnValue = '';
   dialog.onclose = async () => {
     if (dialog.returnValue !== 'stop') return;
     try {
       if (a.background) stoppedHere.add(a.id);
       const r = await post(a, 'stop');
-      toast(r.windowLeft ? tr('Interrupted {name}. Close its window to end it.', { name: displayName(a) }) : tr('Stopped {name}', { name: displayName(a) }));
+      const name = displayName(a);
+      toast(a.bell ? tr("Cancelled {name}'s turn", { name }) : r.windowLeft ? tr('Interrupted {name}. Close its window to end it.', { name }) : tr('Stopped {name}', { name }));
     } catch (err) {
       toast(err.message, true);
     }
@@ -2917,6 +2969,11 @@ function pastItem(s) {
   const meta = [];
   if (s.prompts) meta.push(trn(s.prompts, '{n} prompt', '{n} prompts'));
   if (s.model) meta.push(modelLabel(s));
+  // Resume opens a terminal tab, or a bell's thread through the link its
+  // status file last gave.
+  const resume = resumable(s)
+    ? snap?.terminals && tr('Open a terminal tab in its folder and continue the conversation')
+    : s.link && tr('Open it in {app}', { app: APPS[s.app] || s.app });
   return el(
     'li',
     { class: 'past' },
@@ -2944,13 +3001,7 @@ function pastItem(s) {
     el(
       'div',
       { class: 'past-actions' },
-      snap?.terminals && resumable(s)
-        ? el(
-            'button',
-            { type: 'button', class: 'btn btn-primary', title: tr('Open a terminal tab in its folder and continue the conversation'), onclick: (e) => resumePast(s, e.currentTarget) },
-            tr('Resume'),
-          )
-        : null,
+      resume ? el('button', { type: 'button', class: 'btn btn-primary', title: resume, onclick: (e) => resumePast(s, e.currentTarget) }, tr('Resume')) : null,
       resumable(s)
         ? el(
             'button',
