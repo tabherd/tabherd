@@ -713,10 +713,10 @@ const server = http.createServer(async (req, res) => {
       if (past.app === 'zed') return send(res, 400, { ok: false, error: "Zed's threads are reopened in Zed, from its agent panel's history." });
       if (history.isLive(past.id)) return send(res, 409, { ok: false, error: 'That session is already running.' });
       // A bell's thread opens again through the link its status file last
-      // gave, while the bell that gave it still runs.
+      // gave, which starts the bell's app if it isn't running.
       if (past.app === herdbell.EDITOR || past.app === 'herdbell') {
         const result = await herdbell.reopen(past);
-        return send(res, result.ok ? 200 : 409, result);
+        return send(res, result.ok ? 200 : 400, result);
       }
       if (!fs.existsSync(past.cwd)) return send(res, 400, { ok: false, error: `Its folder no longer exists: ${past.cwd}` });
       // The ID comes from the history's own records, which only hold session IDs.

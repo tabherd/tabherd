@@ -50,7 +50,7 @@ test("a closed OpenCode session is still there after a restart, with its ses_ ID
 
 test("a closed Herdbell Editor thread keeps the link its status file last gave, for Resume", () => {
   const id = '01900000-0000-7000-8000-0000000000c1';
-  const link = { url: `herdbell-editor://agent/thread/${id}`, pid: 4242 };
+  const link = `herdbell-editor://agent/thread/${id}`;
   history.observe([{ ...session(id, 2), app: 'herdbell-editor', bell: 'herdbell-editor', link }], 6700);
   history.observe([], 6800);
   assert.deepEqual([history.find(id).app, history.find(id).link], ['herdbell-editor', link]);

@@ -797,5 +797,5 @@
   "It's waiting for your approval or answer. Use Go to window and answer it first.":
     'Está esperando tu aprobación o tu respuesta. Usa Ir a la ventana y responde primero.',
   "That link isn't a URL, so it wasn't opened.": 'Ese enlace no es una URL, así que no se abrió.',
-  'The app that ran it has closed since. Open the thread there.': 'La aplicación que lo ejecutaba se ha cerrado desde entonces. Abre el hilo allí.',
+  'It has no link to open it again with.': 'No tiene ningún enlace con el que volver a abrirlo.',
 };
