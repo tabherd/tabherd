@@ -420,6 +420,11 @@
   'Colour-blind': 'Daltonismo',
   'Colour-blind shows Working in blue and Needs you in orange, which red-green colour blindness keeps apart, and gives each status a shape of its own: a dot, a triangle, a ring and a square.':
     'Daltonismo muestra Trabajando en azul y Te necesita en naranja, que el daltonismo rojo-verde distingue bien, y da a cada estado una forma propia: un punto, un triángulo, un anillo y un cuadrado.',
+  'To-do order': 'Orden de las tareas',
+  'By ticket status': 'Por estado del ticket',
+  'Oldest first': 'Más antiguas primero',
+  'By ticket status puts to-dos without a ticket first, then those whose ticket is in progress, to do, then done, each furthest along first.':
+    'Por estado del ticket pone primero las tareas sin ticket, luego aquellas cuyo ticket está en curso, por hacer y hecho, cada grupo con las más avanzadas primero.',
   'Card size': 'Tamaño de las tarjetas',
   'Fit content': 'Ajustar al contenido',
   Default: 'Predeterminado',
@@ -505,8 +510,8 @@
   'Its to-dos start in': 'Sus tareas empiezan en',
   'Import from these statuses': 'Importar desde estos estados',
   'Asking it for its statuses…': 'Pidiéndole sus estados…',
-  "Tickets in a status you untick aren't imported. Once one moves to a ticked status, it is.":
-    'Los tickets en un estado que desmarques no se importan. Cuando uno pasa a un estado marcado, sí.',
+  "Tickets in a status you untick aren't imported, and to-dos already imported from one, not yet started, are hidden. Once a ticket moves to a ticked status, its to-do comes in or shows again.":
+    'Los tickets en un estado que desmarques no se importan, y las tareas ya importadas de uno, sin empezar, se ocultan. Cuando un ticket pasa a un estado marcado, su tarea llega o vuelve a mostrarse.',
   'It has no statuses to choose from.': 'No tiene estados entre los que elegir.',
   "Couldn't list its statuses: {problem}": 'No se pudieron listar sus estados: {problem}',
   'Save it, then edit it to choose which statuses it imports from.': 'Guárdalo y luego edítalo para elegir desde qué estados importa.',

@@ -1783,7 +1783,7 @@ function render() {
   const agents = snap.agents
     .filter((a) => !onMemoryCard(a) && inView(a))
     .sort((x, y) => status(x).rank - status(y).rank || x.startedAt - y.startedAt);
-  const todos = (snap.todos || []).filter(inView).sort((x, y) => x.createdAt - y.createdAt);
+  const todos = (snap.todos || []).filter(inView).sort((x, y) => (todoOrder === 'status' ? compareRanks(x.ticketRank, y.ticketRank) : 0) || x.createdAt - y.createdAt);
   renderFilterTabs(agents, todos);
   // The tab's title counts every session that needs you, whatever's shown.
   const needsYou = snap.agents.filter((a) => a.status === 'waiting').length;
@@ -3162,6 +3162,23 @@ languageSelect.addEventListener('change', (e) => {
   location.reload();
 });
 
+// To-dos by their tickets' status, furthest along first, or oldest first.
+// The server ranks each one (tickets.rank); the ranks are compared item by item.
+let todoOrder = 'status';
+function compareRanks(a = [0], b = [0]) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] === b[i]) continue;
+    if (a[i] === undefined) return -1;
+    if (b[i] === undefined) return 1;
+    return typeof a[i] === 'string' ? String(a[i]).localeCompare(String(b[i])) : a[i] - b[i];
+  }
+  return 0;
+}
+radioSetting('todo-order', ['status', 'created'], (order) => {
+  todoOrder = order;
+  render();
+});
+
 // Fit lets each card grow to its content; the others make every card the same size.
 radioSetting('card-size', ['fit', 'small', 'medium', 'large'], (size) => {
   list.dataset.size = size;
@@ -3991,7 +4008,7 @@ async function loadTrackerStatuses(t) {
       r.statuses.map((s) => [s.name, s.name]),
       r.statuses.map((s) => s.name).filter((name) => !t.skipStatuses.includes(name)),
     );
-    $('tracker-statuses-note').textContent = r.statuses.length ? tr("Tickets in a status you untick aren't imported. Once one moves to a ticked status, it is.") : tr('It has no statuses to choose from.');
+    $('tracker-statuses-note').textContent = r.statuses.length ? tr("Tickets in a status you untick aren't imported, and to-dos already imported from one, not yet started, are hidden. Once a ticket moves to a ticked status, its to-do comes in or shows again.") : tr('It has no statuses to choose from.');
   } catch (err) {
     if (editingTracker !== t) return;
     $('tracker-statuses-note').textContent = tr("Couldn't list its statuses: {problem}", { problem: err.message });

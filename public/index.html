@@ -229,6 +229,14 @@
               <p class="settings-foot">At Small, Medium or Large, whatever doesn't fit scrolls inside its card.</p>
             </fieldset>
             <fieldset>
+              <legend>To-do order</legend>
+              <div class="segmented">
+                <label><input type="radio" name="todo-order" value="status">By ticket status</label>
+                <label><input type="radio" name="todo-order" value="created">Oldest first</label>
+              </div>
+              <p class="settings-help">By ticket status puts to-dos without a ticket first, then those whose ticket is in progress, to do, then done, each furthest along first.</p>
+            </fieldset>
+            <fieldset>
               <legend>Top card</legend>
               <label class="choice">
                 <input type="checkbox" id="memory-card">
