@@ -21,6 +21,7 @@ const copilot = require('./lib/copilot');
 const opencode = require('./lib/opencode');
 const cursor = require('./lib/cursor');
 const antigravity = require('./lib/antigravity');
+const zed = require('./lib/zed');
 const comfy = require('./lib/comfy');
 const localai = require('./lib/localai');
 const ollama = require('./lib/ollama');
@@ -359,6 +360,14 @@ async function action(res, sessionId, name) {
   if (agent.app === 'copilot' && agent.entrypoint === 'vscode' && name !== 'focus' && name !== 'open-folder') {
     return send(res, 400, { ok: false, error: 'Use VS Code for that: this session runs inside it.' });
   }
+  // Zed's threads, and the Claude Code and Codex sessions its agent runs, are
+  // in Zed, which runs them all: Go to window brings up the window with the
+  // folder in it, through Zed's own command, and that's all.
+  if (agent.app === 'zed' || agent.editor === 'zed') {
+    if (name !== 'focus') return send(res, 400, { ok: false, error: 'Use Zed for that: this session runs inside it.' });
+    const result = await zed.focus(agent);
+    return send(res, result.ok ? 200 : 500, result);
+  }
   // A Codex session's window is only known once its tab's title names it.
   if (name === 'focus' && !agent.pid) {
     return send(res, 409, { ok: false, error: `Couldn't tell which window ${agent.title || agent.name} is in.` });
@@ -402,10 +411,10 @@ async function action(res, sessionId, name) {
 
 // The sessions Save and close takes: Claude's, Codex's, OpenCode's,
 // Cursor's and Antigravity's in a terminal. Not background runs, which have no tab, nor
-// sessions in a VS Code panel, which has no shell to close.
+// sessions in a VS Code panel or in Zed, which have no shell to close.
 const closable = (a) =>
   (a.app === 'claude' && !a.background && (!a.kind || a.kind === 'interactive') && (!a.entrypoint || a.entrypoint === 'cli')) ||
-  a.app === 'codex' ||
+  (a.app === 'codex' && !a.editor) ||
   a.app === 'opencode' ||
   a.app === 'cursor' ||
   a.app === 'antigravity' ||
@@ -676,6 +685,7 @@ const server = http.createServer(async (req, res) => {
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
       const past = history.find(resume[1]);
       if (!past) return send(res, 404, { ok: false, error: 'That session is not in the history.' });
+      if (past.app === 'zed') return send(res, 400, { ok: false, error: "Zed's threads are reopened in Zed, from its agent panel's history." });
       if (history.isLive(past.id)) return send(res, 409, { ok: false, error: 'That session is already running.' });
       if (!fs.existsSync(past.cwd)) return send(res, 400, { ok: false, error: `Its folder no longer exists: ${past.cwd}` });
       // The ID comes from the history's own records, which only hold session IDs.

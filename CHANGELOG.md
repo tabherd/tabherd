@@ -4,6 +4,7 @@ Notable changes in each release. Version numbers follow [Semantic Versioning](ht
 
 ## Unreleased
 
+- Threads of Zed's own agent get cards marked **Zed**, read from Zed's `threads.db` and `Zed.log`: *Working* from when a prompt is sent until the turn ends, and *Needs you* when a turn fails or, on macOS, when a thread waits for your approval. Go to window brings up Zed with the thread's folder, and closed threads are in History. Claude Code and Codex sessions that Zed's agent runs are tagged **Zed** rather than shown as background runs, and a Claude one no longer stays *Working* after its turn ends. Needs Node 22.15 or later, which the desktop app has.
 - Sessions opened by a dashboard that was started from inside Claude Code had no colour, because Claude Code's `NO_COLOR` carried into their tabs.
 - Sessions from Google Antigravity's command-line agent (`agy`) get cards: their status, including when they need your approval, the last prompt and reply, and the tool running. They're in History, Resume reopens them, and to-dos and the repo menu can start them. Needs Node 22.13 or later, which the desktop app has.
 - To-dos and the repo menu start OpenCode and Cursor CLI sessions too: choose them in Settings → New sessions, the repo menu, or a to-do's **Start with**. A to-do's session is made before its window opens, so the to-do knows it from the start, and an OpenCode session is titled after the to-do.

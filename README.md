@@ -2,7 +2,7 @@
 
 # Tabherd
 
-**A dashboard for your coding agents.** Tabherd lists every [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [GitHub Copilot](https://github.com/github/copilot-cli), [OpenCode](https://opencode.ai), [Cursor CLI](https://cursor.com/cli) and [Antigravity CLI](https://antigravity.google) session running on your computer and shows what each one is doing: which ones need you, which are working, and what they last said. It watches the sessions you start anyway, in any terminal, with nothing to set up in any of them. It runs entirely on your computer and has no dependencies beyond Node.
+**A dashboard for your coding agents.** Tabherd lists every [Claude Code](https://code.claude.com), [Codex](https://github.com/openai/codex), [GitHub Copilot](https://github.com/github/copilot-cli), [OpenCode](https://opencode.ai), [Cursor CLI](https://cursor.com/cli) and [Antigravity CLI](https://antigravity.google) session running on your computer, and the threads of [Zed](https://zed.dev)'s agent, and shows what each one is doing: which ones need you, which are working, and what they last said. It watches the sessions you start anyway, in any terminal, with nothing to set up in any of them. It runs entirely on your computer and has no dependencies beyond Node.
 
 Tabherd is an independent project. It isn't made or endorsed by Anthropic, OpenAI, GitHub, or the makers of any other app it works with. It was called Claude Agents up to version 0.1.2. Say it "Tab Herd" or "tabberd": both are right.
 
@@ -184,7 +184,7 @@ The tabs in the header filter the cards. **All** shows everything. The others ar
 
 Filters are saved in `~/.tabherd/filters.json`, for every browser. The tab you're on is remembered in the browser.
 
-Each card says which app the session is: **Claude**, **Codex**, **Copilot**, **OpenCode**, **Cursor** or **Antigravity**, or another app such as [ComfyUI](#comfyui-and-localai). Once an app other than Claude has something on the dashboard, a list beside the filters shows only one app's sessions, and once there are [groups](#groups), another shows one group, or the sessions in none. The counts on the filters follow both lists, and both are remembered in the browser.
+Each card says which app the session is: **Claude**, **Codex**, **Copilot**, **OpenCode**, **Cursor**, **Antigravity** or **Zed**, or another app such as [ComfyUI](#comfyui-and-localai). Once an app other than Claude has something on the dashboard, a list beside the filters shows only one app's sessions, and once there are [groups](#groups), another shows one group, or the sessions in none. The counts on the filters follow both lists, and both are remembered in the browser.
 
 ## Codex
 
@@ -251,6 +251,22 @@ Google Antigravity's command-line agent (`agy`) gets cards marked **Antigravity*
 - **Starting Antigravity:** choose *Antigravity* in Settings → New sessions, in the repo menu, or in a to-do's **Start with**. They open `agy` in the folder. agy picks its conversation's ID when it's first asked something, so a to-do is linked to the first conversation begun in its folder within ten minutes of **Start**.
 - **History and Resume:** closed conversations are listed, and Resume runs `agy --conversation <id>` in the conversation's folder. *Skip permission prompts* adds `--dangerously-skip-permissions`.
 - **Not yet:** subagents, and the Antigravity desktop app's own conversations.
+
+## Zed
+
+The threads of [Zed](https://zed.dev)'s own agent, in its Agent Panel, get cards marked **Zed**. Zed keeps them in `threads.db` in its data folder (`~/Library/Application Support/Zed` on macOS, `~/.local/share/zed` on Linux, `%LOCALAPPDATA%\Zed` on Windows), as SQLite with each thread compressed with zstd. The dashboard reads it with Node's own `node:sqlite` and `zlib`, so Zed needs Node 22.15 or later. The desktop app and the downloads include one; with an older Node, there are no Zed cards.
+
+Zed doesn't save what a thread is doing, so its cards show what can be pieced together:
+
+- **Which threads have cards:** while Zed is running, each thread prompted or changed since it started, until it's been idle for six hours. Subagents' threads don't get cards of their own.
+- **Status:** *Working* from when a prompt is sent until the reply ends the turn. Zed saves a reply only once its round of tools has finished, but writes each prompt to `Zed.log` as it's sent, so a thread shows as working straight away. *Needs you* when a turn fails, if it's the only thread going, as Zed's log doesn't say which thread's turn failed.
+- **Approvals, on macOS:** Zed keeps the computer awake while a thread works, which `pmset -g assertions` lists as "Agent thread in progress", and stops while one waits for your approval. So a thread still going while Zed keeps the computer awake for none is waiting for you, and shows *Needs you*. That's certain with one thread going; with several, the dashboard can't tell which is waiting, so they stay *Working*. Zed's setting `"agent": { "prevent_idle_sleep": false }` turns this off. Windows and Linux don't say, so a thread waiting for approval shows *Working* there.
+- **Activity:** the last prompt and reply, the model, and the tool calls of the last round, once it has finished.
+- **Go to window** runs Zed's own command on the thread's folder, which brings up the window with that project in it. **Catch up**, **Stop**, **Complete** and Save and close don't work: Zed runs every thread in its one process, and nothing else can send a thread a prompt or cancel it.
+- **History:** closed threads are listed, from `threads.db`. They're reopened in Zed, from its agent panel's history, so they have no Resume.
+- **Claude Code and Codex in Zed:** Zed's agent can run Claude Code, through the Agent SDK, and Codex. Their sessions get Claude's and Codex's own cards, tagged **Zed**, with only Go to window, as Zed runs them. A Claude session Zed runs keeps saying it's working after its turn ends, so its card goes by its transcript instead.
+
+[docs/omega.md](docs/omega.md) has the plan for Omega, a build of Zed that tells the dashboard exactly what each thread is doing.
 
 ## ComfyUI and LocalAI
 
@@ -505,6 +521,8 @@ All of it is read-only, from files the coding agents already write, and from the
 | `~/.cursor/projects/<folder>/agent-transcripts/<chat>/<chat>.jsonl` | A Cursor chat's prompts, replies and tool calls, and where each turn ended. |
 | `~/.gemini/antigravity-cli/conversation_summaries.db`, `conversations/<id>.db` and `presence/<id>.lock` | Each Antigravity conversation's title, folder and status, its prompts, replies and tool calls, and whether a window has it open. |
 | The `agy` processes | Which windows have Antigravity open, when each started, and their memory use. |
+| Zed's `threads/threads.db`, and `Zed.log` (in `~/Library/Logs/Zed` on macOS, the data folder's `logs` elsewhere) | Each Zed agent thread's title, folder and model, its prompts, replies and tool calls, and when each prompt was sent and each turn cancelled or failed. |
+| The Zed processes, and on macOS `pmset -g assertions` | Whether Zed is running and since when, which processes it started, and how many threads it's keeping the computer awake for. |
 | The `cursor-agent` processes and their tab titles | Which window each Cursor chat is in, its state with Cursor's status indicators on, its version and memory use. |
 | Comfy Desktop's `comfy-procs/*.json` and `installations.json` | Which ComfyUIs are running, on which ports, and their names. |
 | ComfyUI's `/api/jobs`, `/queue`, `/api/userdata` and `/view` | Its jobs, their workflows' names and the models they load, and their output images. Its window's title gives the running job's progress. |
