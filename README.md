@@ -184,7 +184,7 @@ The tabs in the header filter the cards. **All** shows everything. The others ar
 
 Filters are saved in `~/.tabherd/filters.json`, for every browser. The tab you're on is remembered in the browser.
 
-Each card says which app the session is: **Claude**, **Codex**, **Copilot**, **OpenCode**, **Cursor**, **Antigravity** or **Zed**, or another app such as [ComfyUI](#comfyui-and-localai). Once an app other than Claude has something on the dashboard, a list beside the filters shows only one app's sessions, and once there are [groups](#groups), another shows one group, or the sessions in none. The counts on the filters follow both lists, and both are remembered in the browser.
+Each card says which app the session is: **Claude**, **Codex**, **Copilot**, **OpenCode**, **Cursor**, **Antigravity**, **Zed** or **Herdbell Editor**, or another app such as [ComfyUI](#comfyui-and-localai) or a [bell](#herdbell). Once an app other than Claude has something on the dashboard, a list beside the filters shows only one app's sessions, and once there are [groups](#groups), another shows one group, or the sessions in none. The counts on the filters follow both lists, and both are remembered in the browser.
 
 ## Codex
 
@@ -266,7 +266,20 @@ Zed doesn't save what a thread is doing, so its cards show what can be pieced to
 - **History:** closed threads are listed, from `threads.db`. They're reopened in Zed, from its agent panel's history, so they have no Resume.
 - **Claude Code and Codex in Zed:** Zed's agent can run Claude Code, through the Agent SDK, and Codex. Their sessions get Claude's and Codex's own cards, tagged **Zed**, with only Go to window, as Zed runs them. A Claude session Zed runs keeps saying it's working after its turn ends, so its card goes by its transcript instead.
 
-[docs/herdbell.md](docs/herdbell.md) has the plan for [Herdbell](https://github.com/tabherd/herdbell) and Herdbell Editor, a build of Zed that tells the dashboard exactly what each thread is doing.
+[Herdbell Editor](#herdbell), a build of Zed, tells the dashboard exactly what each thread is doing.
+
+## Herdbell
+
+[Herdbell](https://github.com/tabherd/herdbell) is a small format for saying what coding agents are doing. A program that runs agents, or a plugin inside one, is a bell: it writes a status file for each of its threads, in `~/.herdbell/status/<bell>/` (or `$HERDBELL_HOME/status/<bell>/`), and says in it how to go to the thread, send it a prompt or cancel its turn. The dashboard reads every bell's files, so it shows each thread exactly, with nothing to set up. The first bell is [Herdbell Editor](https://github.com/tabherd/herdbell-editor), Zed with the changes that make it one.
+
+- **Which threads have cards:** each one with a status file, while the program that wrote it is running. Where the file says when that program started, it must have started then, or its process ID now belongs to another program. A file that can't be read, or has a version of the format or a state the dashboard doesn't know, is left out.
+- **Cards:** marked **Herdbell Editor**, or with the bell's own name, with the thread's title and folder, the agent running it, the bell's version, and how long it's been in its state.
+- **Status:** exact. *Working* while a turn runs; *Needs you* while it waits for your approval, with the tool and what it wants to do, or for your answer, and after a turn that failed, with its error; otherwise *Idle*, after a cancelled turn too.
+- **Actions:** only those the bell's file offers. **Go to window** opens the thread through the bell's link. **Catch up** sends it the catch-up prompt, and **Stop** cancels its turn, by running the bell's own commands; the thread stays open. **Complete** and Save and close don't take them.
+- **Herdbell Editor:** its threads' model, last prompt and reply, and tools come from `threads.db` in its data folder (`~/Library/Application Support/Herdbell Editor` on macOS, `~/.local/share/herdbell-editor` on Linux, `%LOCALAPPDATA%\Herdbell Editor` on Windows), read as Zed's is. Closed threads are in History, and **Resume** opens one again through the last link its file gave, which starts Herdbell Editor if it isn't running.
+- **Claude Code and Codex in a bell:** where a bell names a thread by the session's own ID, that session's own card takes the bell's status and actions, tagged with the bell.
+
+[docs/herdbell.md](docs/herdbell.md) has more on how Tabherd reads Herdbell.
 
 ## ComfyUI and LocalAI
 
@@ -535,6 +548,8 @@ All of it is read-only, from files the coding agents already write, and from the
 | The `agy` processes | Which windows have Antigravity open, when each started, and their memory use. |
 | Zed's `threads/threads.db`, and `Zed.log` (in `~/Library/Logs/Zed` on macOS, the data folder's `logs` elsewhere) | Each Zed agent thread's title, folder and model, its prompts, replies and tool calls, and when each prompt was sent and each turn cancelled or failed. |
 | The Zed processes, and on macOS `pmset -g assertions` | Whether Zed is running and since when, which processes it started, and how many threads it's keeping the computer awake for. |
+| Each bell's status files, `status/<bell>/*.json` in `~/.herdbell` or `$HERDBELL_HOME` | Each bell's threads: their title, folder, agent and state, the bell's version, and how to steer them. A file is used only while its process runs, and started when the file says. |
+| Herdbell Editor's `threads/threads.db` | Each Herdbell Editor thread's model, its prompts, replies and tool calls. |
 | The `cursor-agent` processes and their tab titles | Which window each Cursor chat is in, its state with Cursor's status indicators on, its version and memory use. |
 | Comfy Desktop's `comfy-procs/*.json` and `installations.json` | Which ComfyUIs are running, on which ports, and their names. |
 | ComfyUI's `/api/jobs`, `/queue`, `/api/userdata` and `/view` | Its jobs, their workflows' names and the models they load, and their output images. Its window's title gives the running job's progress. |
@@ -549,7 +564,7 @@ The only files the server writes are its own, in `~/.tabherd`: `settings.json` h
 
 ## Safety
 
-The server listens on `127.0.0.1` only and rejects requests with any other `Host` header, so other web pages can't read your prompts through DNS rebinding. The session actions, opening a repo, resuming a closed session, the to-do actions and saving settings all need a per-run token that only the served page has. A to-do's title reaches the folder picker only as an environment variable, never as part of a command. The session actions also work only on a session that is currently verified as live. **Stop** ends the session and its child processes, after you confirm: `taskkill /T /F` on Windows; on macOS and Linux, SIGTERM and then SIGKILL two seconds later for any still running. For a Codex session, it first interrupts the session's turn through Codex's service. Sessions the dashboard opens ask before acting, as Claude Code does by default, unless you turn on *Skip permission prompts*.
+The server listens on `127.0.0.1` only and rejects requests with any other `Host` header, so other web pages can't read your prompts through DNS rebinding. The session actions, opening a repo, resuming a closed session, the to-do actions and saving settings all need a per-run token that only the served page has. A to-do's title reaches the folder picker only as an environment variable, never as part of a command. The session actions also work only on a session that is currently verified as live. **Stop** ends the session and its child processes, after you confirm: `taskkill /T /F` on Windows; on macOS and Linux, SIGTERM and then SIGKILL two seconds later for any still running. For a Codex session, it first interrupts the session's turn through Codex's service. A [bell](#herdbell)'s Catch up and Stop run the commands its status file gives, read again just before, and only while the program that wrote it runs. They run directly, never through a shell, so nothing in the file or the prompt is read as shell syntax. Go to window and Resume open a bell's link only if it's a URL, never a file's path, nor one whose scheme opens files or runs what it's given, as Windows' `ms-` and `search-ms` schemes have been used to. Sessions the dashboard opens ask before acting, as Claude Code does by default, unless you turn on *Skip permission prompts*.
 
 ### Secrets
 
