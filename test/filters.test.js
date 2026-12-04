@@ -84,10 +84,11 @@ function pageMatcher() {
 test('a filter that asks for to-dos shows those with no ticket, whatever tickets it picks', () => {
   const matches = pageMatcher();
   const todo = { id: 'Todo', statuses: ['needs', 'idle'], apps: [], groups: [], tickets: ['todo', 'progress'], todos: true, text: '' };
-  const ticket = (category) => ({ tickets: [{ key: 'HYD-1', category }] });
-  assert.equal(matches(todo, { title: 'Ask Chuck' }, true), true, 'written by hand, it has no ticket');
+  const ticket = (category) => ({ ticketRefs: [{ key: 'HYD-1' }], tickets: [{ key: 'HYD-1', category }] });
+  assert.equal(matches(todo, { title: 'Ask Chuck', ticketRefs: [] }, true), true, 'written by hand, it has no ticket');
   assert.equal(matches(todo, ticket('todo'), true), true);
   assert.equal(matches(todo, ticket('done'), true), false, "one with tickets still goes by their status");
+  assert.equal(matches(todo, { ticketRefs: [{ key: 'HYD-1' }], tickets: [] }, true), false, 'a ticket not looked up yet is not no ticket');
   assert.equal(matches({ ...todo, todos: false }, { title: 'Ask Chuck' }, true), false, 'only when the filter asks for to-dos');
   assert.equal(matches({ ...todo, text: 'pricebook' }, { title: 'Ask Chuck' }, true), false, 'and its words still have to match');
   assert.equal(matches(todo, { status: 'idle' }, false), false, 'a session with no ticket is still left out');

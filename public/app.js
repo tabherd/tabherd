@@ -1936,8 +1936,9 @@ function matchesFilter(f, x, isTodo) {
   if (isTodo ? !f.todos : f.statuses.length && !f.statuses.includes(filterStatus(x))) return false;
   if (f.apps.length && !f.apps.includes(x.app || 'claude')) return false;
   if (f.groups.length && !f.groups.includes(x.group || 'none')) return false;
-  const tickets = ticketStatus(x);
-  if (f.tickets.length && !(isTodo && tickets === 'none') && !f.tickets.includes(tickets)) return false;
+  // Written by hand means saved with no ticket, not one still being looked up.
+  const handWritten = isTodo && !x.ticketRefs?.length;
+  if (f.tickets.length && !handWritten && !f.tickets.includes(ticketStatus(x))) return false;
   if (f.text) {
     const words = [x.name, x.title, x.cwd, x.where].filter(Boolean).join(' ').toLowerCase();
     if (!f.text.toLowerCase().split(' ').every((w) => words.includes(w))) return false;
