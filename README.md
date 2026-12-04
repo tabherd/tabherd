@@ -587,7 +587,7 @@ npm run check-terminals   # check driving each terminal here, with a stand-in se
 npm run icons      # make the icons in public/icons from assets/logo.png, after changing it
 ```
 
-There are no dependencies to install. CI runs the tests on Windows, macOS and Linux, with Node 18 and 24, and builds the Windows zip, on every pull request and every push to `main` and `develop`. [NOTES.md](NOTES.md) has working notes: what's planned, what isn't confirmed yet, and the Windows quirks found along the way.
+There are no dependencies to install. CI runs the tests on Windows and Linux with Node 18 and 24, and on macOS with Node 24, and builds the Windows zip, on every pull request and every push to `main` and `develop`. [NOTES.md](NOTES.md) has working notes: what's planned, what isn't confirmed yet, and the Windows quirks found along the way.
 
 The repository follows gitflow: work happens on `feature/` branches off `develop`, and `main` only takes releases. [CONTRIBUTING.md](CONTRIBUTING.md) has the branch rules, how they're enforced, and the steps for a release. Releases bundle the Node version in `.node-version`.
 

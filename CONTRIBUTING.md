@@ -134,7 +134,7 @@ Tabherd lives in the `tabherd` organization, with its Homebrew tap (`tabherd/hom
 
 The npm workflow (`.github/workflows/npm.yml`) publishes with npm's [trusted publishing](https://docs.npmjs.com/trusted-publishers): npm trusts the workflow itself, so there's no npm token in GitHub. It runs in the `release` environment, which only version tags can use, and only once a code owner approves the run (see [Setting up the GitHub repository](#setting-up-the-github-repository)). To set it up, once, on [npmjs.com](https://www.npmjs.com/package/tabherd) as the package's owner:
 
-1. In the package's **Settings**, under **Trusted Publisher**, choose **GitHub Actions** and enter the organization `tabherd`, the repository `tabherd`, the workflow `npm.yml` and the environment `release`.
+1. In the package's **Settings**, under **Trusted Publisher**, choose **GitHub Actions** and enter the organization `tabherd`, the repository `tabherd`, the workflow `npm.yml` and the environment `release`. Allow **npm publish** as well as **npm stage publish**. One made since September 2026 allows only staging unless you tick it, and the workflow publishes directly, so npm would refuse with *403 OIDC permission denied*.
 2. Under **Publishing access**, choose *Require two-factor authentication and disallow tokens*. The workflow can still publish; a token can't.
 
 Until it's set up, the workflow fails when a release is published, and nothing reaches npm.
