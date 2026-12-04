@@ -266,7 +266,7 @@ Zed doesn't save what a thread is doing, so its cards show what can be pieced to
 - **History:** closed threads are listed, from `threads.db`. They're reopened in Zed, from its agent panel's history, so they have no Resume.
 - **Claude Code and Codex in Zed:** Zed's agent can run Claude Code, through the Agent SDK, and Codex. Their sessions get Claude's and Codex's own cards, tagged **Zed**, with only Go to window, as Zed runs them. A Claude session Zed runs keeps saying it's working after its turn ends, so its card goes by its transcript instead.
 
-[docs/herdbell.md](docs/herdbell.md) has the plan for [Herdbell](https://github.com/herdbell/spec) and Herdbell Editor, a build of Zed that tells the dashboard exactly what each thread is doing.
+[docs/herdbell.md](docs/herdbell.md) has the plan for [Herdbell](https://github.com/tabherd/herdbell) and Herdbell Editor, a build of Zed that tells the dashboard exactly what each thread is doing.
 
 ## ComfyUI and LocalAI
 

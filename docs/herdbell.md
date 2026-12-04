@@ -1,10 +1,10 @@
 # Herdbell
 
-*Plan, 2026-12-04. Tabherd reads Zed now (see [Zed](../README.md#zed)); it reads Herdbell from phase 3 of Herdbell Editor's [plan](https://github.com/herdbell/editor/blob/main/docs/plan.md).*
+*Plan, 2026-12-04. Tabherd reads Zed now (see [Zed](../README.md#zed)); it reads Herdbell from phase 3 of Herdbell Editor's [plan](https://github.com/tabherd/herdbell-editor/blob/main/docs/plan.md).*
 
-[Herdbell](https://github.com/herdbell/spec) is a small format for saying what coding agents are doing. A program that runs agents, or a plugin inside one, called a bell, writes a status file for each of its threads, and says in it how to go to the thread, send it a prompt or stop it. Tabherd reads every bell's files, so it shows each thread exactly, whichever program runs it, with one reader for all of them.
+[Herdbell](https://github.com/tabherd/herdbell) is a small format for saying what coding agents are doing. A program that runs agents, or a plugin inside one, called a bell, writes a status file for each of its threads, and says in it how to go to the thread, send it a prompt or stop it. Tabherd reads every bell's files, so it shows each thread exactly, whichever program runs it, with one reader for all of them.
 
-The first bell is [Herdbell Editor](https://github.com/herdbell/editor): the Zed editor, built from Zed's own releases, with the changes that make it a bell. It's a separate app, run instead of Zed, with its own name, folders and updates.
+The first bell is [Herdbell Editor](https://github.com/tabherd/herdbell-editor): the Zed editor, built from Zed's own releases, with the changes that make it a bell. It's a separate app, run instead of Zed, with its own name, folders and updates.
 
 ## Zed and Herdbell Editor
 
