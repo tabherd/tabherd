@@ -146,7 +146,15 @@ function currentSnapshot() {
         // Each session's and to-do's tickets, before the history takes the
         // sessions that closed.
         tickets.observe(snap.agents, snap.now);
-        for (const t of snap.todos) t.tickets = tickets.forTodo(t, snap.now);
+        for (const t of snap.todos) {
+          t.tickets = tickets.forTodo(t, snap.now);
+          // Where it goes when to-dos are sorted by ticket status.
+          t.ticketRank = tickets.rank(t.tickets);
+        }
+        // Imported ones not yet started whose ticket is in a status their
+        // tracker no longer imports from. Their tickets are still looked up,
+        // above, so they show once it moves to one it does.
+        snap.todos = snap.todos.filter((t) => !ticketImport.hidden(t, t.tickets));
         // Whether there are trackers, so cards offer + Ticket.
         snap.trackerCount = (settings.get().trackers || []).length;
         history.observe(snap.agents, snap.now);
@@ -259,11 +267,14 @@ async function trackerAction(res, name, body) {
   }
   const result = name === 'save' ? trackers.save(list, body.tracker) : { ok: true, list: trackers.remove(list, body.id) };
   if (!result.ok) return send(res, 400, result);
+  const before = list.find((x) => x.id === (name === 'save' ? result.tracker.id : body.id));
   const saved = settings.update({ trackers: result.list }, { internal: true });
   if (!saved.ok) return send(res, 500, saved);
-  // What was read with its old sign-in, or from it, goes. What a removed
-  // tracker imported is forgotten too.
-  tickets.forget(name === 'save' ? result.tracker.id : body.id);
+  // What was read with its old sign-in, or from it, goes; changing only what
+  // it imports or hides keeps it. What a removed tracker imported is
+  // forgotten too.
+  const signIn = (t) => JSON.stringify([t.url, t.email, t.auth, t.token]);
+  if (name === 'remove' || !before || signIn(before) !== signIn(result.tracker)) tickets.forget(name === 'save' ? result.tracker.id : body.id);
   if (name === 'remove') ticketImport.forget(body.id);
   cached = null;
   return send(res, 200, { ...trackersForPage(), id: result.tracker?.id });

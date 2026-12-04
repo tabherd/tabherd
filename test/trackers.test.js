@@ -134,16 +134,25 @@ function searchStandIn() {
         const status = (name, key) => ({ id: name, name, statusCategory: { key } });
         return reply(200, [status('In Progress', 'indeterminate'), status('To Do', 'new'), status('Done', 'done'), status('To Do', 'new'), status("Won't Do", 'done')]);
       }
-      if (req.url === '/linear' && /teams\(/.test(asked.at(-1).body?.query || '')) {
+      if (req.url === '/linear' && /workflowStates\(/.test(asked.at(-1).body?.query || '')) {
         if (req.headers.authorization !== 'lin_api_ok') return reply(400, { errors: [{ message: 'Authentication required, not authenticated' }] });
-        const state = (name, type, position) => ({ name, type, position });
-        const eng = { key: 'ENG', states: { nodes: [state('In Progress', 'started', 2), state('Done', 'completed', 3), state('Todo', 'unstarted', 1), state('Triage', 'triage', 0), state('Canceled', 'canceled', 4)] } };
-        const ops = { key: 'OPS', states: { nodes: [state('Backlog', 'backlog', 0), state('Todo', 'unstarted', 1), state('In Review', 'started', 3)] } };
-        return reply(200, { data: { teams: { nodes: [eng, ops] } } });
+        // Every team's states, filtered by team as Linear does, in two pages,
+        // as a workspace with many teams has.
+        const state = (team, name, type, position) => ({ team, name, type, position });
+        const all = [
+          ...[['In Progress', 'started', 2], ['Done', 'completed', 3], ['Todo', 'unstarted', 1], ['Triage', 'triage', 0], ['Canceled', 'canceled', 4]].map((s) => state('ENG', ...s)),
+          ...[['Backlog', 'backlog', 0], ['Todo', 'unstarted', 1], ['In Review', 'started', 3]].map((s) => state('OPS', ...s)),
+          state('WEB', 'Ready', 'unstarted', 2),
+        ];
+        const { after, filter } = asked.at(-1).body.variables;
+        const teams = filter?.team?.key?.in;
+        const nodes = all.filter((s) => !teams || teams.includes(s.team)).map(({ team, ...s }) => s);
+        const page = after === 'page-2' ? nodes.slice(5) : nodes.slice(0, 5);
+        return reply(200, { data: { workflowStates: { nodes: page, pageInfo: { hasNextPage: !after, endCursor: after ? null : 'page-2' } } } });
       }
       if (req.url === '/linear') {
         if (req.headers.authorization !== 'lin_api_ok') return reply(400, { errors: [{ message: 'Authentication required, not authenticated' }] });
-        const node = { identifier: 'ENG-42', title: 'Tidy the CSS', url: 'https://linear.app/acme/issue/ENG-42/tidy', state: { name: 'Backlog', type: 'backlog' }, assignee: { name: 'Lin' } };
+        const node = { identifier: 'ENG-42', title: 'Tidy the CSS', url: 'https://linear.app/acme/issue/ENG-42/tidy', state: { name: 'Backlog', type: 'backlog', position: 1.5 }, assignee: { name: 'Lin' } };
         return reply(200, { data: { viewer: { assignedIssues: { nodes: [node] } } } });
       }
       if (req.url.startsWith('/zd/api/v2/search.json?')) {
@@ -183,8 +192,9 @@ test("each tracker is asked for what's assigned to you and not done", async () =
     assert.equal((await trackers.assigned(t({ ...JIRA, url: `${s.base}/badproject` }))).error, "Jira answered 400: The value 'NOPE' does not exist for the field 'project'.");
 
     const linear = await trackers.assigned(t({ type: 'linear', name: 'L', token: 'lin_api_ok', prefixes: ['ENG'] }));
-    assert.deepEqual(linear.tickets, [{ key: 'ENG-42', title: 'Tidy the CSS', status: 'Backlog', category: 'todo', assignee: 'Lin', url: 'https://linear.app/acme/issue/ENG-42/tidy' }]);
+    assert.deepEqual(linear.tickets, [{ key: 'ENG-42', title: 'Tidy the CSS', status: 'Backlog', category: 'todo', stage: 1, position: 1.5, assignee: 'Lin', url: 'https://linear.app/acme/issue/ENG-42/tidy' }]);
     const linearAsked = s.asked.find((a) => a.url === '/linear').body;
+    assert.match(linearAsked.query, /state \{ name type position \}/, "the state's place in its team's workflow is asked for");
     assert.match(linearAsked.query, /viewer \{ assignedIssues\(first: \$first, orderBy: updatedAt, filter: \$filter\)/);
     assert.deepEqual(linearAsked.variables, { first: 100, filter: { state: { type: { nin: ['completed', 'canceled', 'duplicate'] } }, team: { key: { in: ['ENG'] } } } });
     assert.deepEqual(await trackers.assigned(t({ type: 'linear', name: 'L', token: 'bad' })), { ok: false, auth: true, error: 'It refused the sign-in. Check its token.' });
@@ -290,10 +300,12 @@ test('each tracker lists the statuses an import could bring tickets in from', as
       ],
       "its teams' states in Linear's order, not finished, each name once",
     );
-    const asked = s.asked.filter((a) => a.url === '/linear').at(-1).body;
-    assert.deepEqual(asked.variables, { filter: { key: { in: ['ENG', 'OPS'] } } }, "only its prefixes' teams");
-    await trackers.statuses(t({ type: 'linear', name: 'L', token: 'lin_api_ok' }));
-    assert.deepEqual(s.asked.filter((a) => a.url === '/linear').at(-1).body.variables, { filter: null }, 'without prefixes, every team');
+    const linearAsked = () => s.asked.filter((a) => a.url === '/linear').map((a) => a.body.variables);
+    const prefixed = { team: { key: { in: ['ENG', 'OPS'] } } };
+    assert.deepEqual(linearAsked().slice(-2), [{ after: null, filter: prefixed }, { after: 'page-2', filter: prefixed }], "only its prefixes' teams, a page at a time");
+    const every = await trackers.statuses(t({ type: 'linear', name: 'L', token: 'lin_api_ok' }));
+    assert.equal(linearAsked().at(-1).filter, null, 'without prefixes, every team');
+    assert.ok(every.statuses.some((x) => x.name === 'Ready'), "another team's states too");
     assert.deepEqual(await trackers.statuses(t({ type: 'linear', name: 'L', token: 'bad' })), { ok: false, auth: true, error: 'It refused the sign-in. Check its token.' });
 
     assert.deepEqual(

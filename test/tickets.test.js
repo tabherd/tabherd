@@ -204,6 +204,54 @@ test('what a session claimed is kept, so a transcript read again changes nothing
   assert.deepEqual(r.dropped, ['ABC-1']);
 });
 
+test('sorted by ticket status, to-dos go furthest along first, those without a ticket before them', () => {
+  // As the page compares ranks (compareRanks in app.js), then oldest first.
+  const compare = (a, b) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (a[i] === b[i]) continue;
+      if (a[i] === undefined) return -1;
+      if (b[i] === undefined) return 1;
+      return typeof a[i] === 'string' ? a[i].localeCompare(b[i]) : a[i] - b[i];
+    }
+    return 0;
+  };
+  const linear = (status, type, position) => ({ status, category: { triage: 'todo', backlog: 'todo', unstarted: 'todo', started: 'progress', completed: 'done', canceled: 'closed' }[type], stage: { triage: 0, backlog: 1, unstarted: 2, started: 3, completed: 4, canceled: 4 }[type], position });
+  const todos = [
+    ['Triage', [linear('Triage', 'triage', 0)]],
+    ['Done', [linear('Done', 'completed', 8)]],
+    ['Backlog', [linear('Backlog', 'backlog', 1)]],
+    ['In Review', [linear('In Review', 'started', 5)]],
+    ['By hand', []],
+    ['Jira to do', [{ status: 'To Do', category: 'todo' }]],
+    ['Ready for QA', [linear('Ready for QA', 'started', 6)]],
+    ['Cancelled', [linear('Canceled', 'canceled', 9)]],
+    ['GitHub open', [{ status: 'Open', category: 'progress' }]],
+    ['Todo', [linear('Todo', 'unstarted', 2)]],
+    ['Two tickets, one in backlog', [linear('Ready for QA', 'started', 6), linear('Backlog', 'backlog', 1)]],
+    ['Ready for Refinement', [linear('Ready for Refinement', 'unstarted', 3)]],
+    ['Dev In Progress', [linear('Dev In Progress', 'started', 4)]],
+  ].map(([title, chips], createdAt) => ({ title, createdAt, rank: JSON.parse(JSON.stringify(tickets.rank(chips))) }));
+  todos.sort((x, y) => compare(x.rank, y.rank) || x.createdAt - y.createdAt);
+  assert.deepEqual(
+    todos.map((t) => t.title),
+    [
+      'By hand',
+      'Ready for QA',
+      'In Review',
+      'Dev In Progress',
+      'GitHub open',
+      'Ready for Refinement',
+      'Todo',
+      'Jira to do',
+      'Backlog',
+      'Two tickets, one in backlog',
+      'Triage',
+      'Done',
+      'Cancelled',
+    ],
+  );
+});
+
 test('a to-do is linked to the tickets it was given, not its folder’s branch', async () => {
   const s = await standIn();
   // A tracker of its own, so nothing is known from the tests before.
