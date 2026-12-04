@@ -388,6 +388,14 @@
               <div class="filter-list-actions">
                 <button type="button" id="tracker-add" class="btn">Add a tracker</button>
               </div>
+              <div id="ticket-import" hidden>
+                <label class="field">
+                  <span>Import every (minutes)</span>
+                  <input id="import-minutes" type="number" min="1" max="1440" step="1">
+                </label>
+                <p class="settings-help">Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.</p>
+                <button type="button" id="import-now" class="btn">Import now</button>
+              </div>
               <p id="tracker-protection" class="settings-help tracker-protection"></p>
             </fieldset>
           </section>
@@ -565,6 +573,14 @@
         <input id="tracker-prefixes" type="text" autocomplete="off" spellcheck="false" placeholder="ABC, OPS">
       </label>
       <p id="tracker-help" class="settings-help tracker-help"></p>
+      <label class="choice">
+        <input type="checkbox" id="tracker-import">
+        <span class="choice-text"><b>Import to-dos</b><span>Each ticket assigned to you that isn't done becomes a to-do, once. New ones keep coming in. A to-do you change or delete isn't made again.</span></span>
+      </label>
+      <label class="field" id="tracker-import-folder-field">
+        <span>Its to-dos start in</span>
+        <input id="tracker-import-folder" type="text" autocomplete="off" spellcheck="false">
+      </label>
       <div class="confirm-actions">
         <button type="button" id="tracker-cancel" class="btn">Cancel</button>
         <button type="submit" id="tracker-save" class="btn btn-primary">Add tracker</button>

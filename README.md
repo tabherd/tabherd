@@ -315,7 +315,7 @@ The colours are a set of eight, each tuned for light and dark and kept apart fro
 
 **+ To-do** in the header adds a card with a title and notes, for work you want to give Claude later. To-do cards sit at the top of the grid, with a dashed border, and count under All and Todo. Ctrl+Enter saves from the notes box.
 
-With a tracker in Settings → Tickets, pasting a ticket's link or key as a new to-do's title fills it in from the ticket: the ticket's title, its description as the notes if they're empty, and the ticket in *Tickets*, so the session starts linked to it. The line under the title says which ticket it came from, or why it couldn't. Jira Cloud's descriptions come as text, with lists, links and code kept. See [Tickets](#tickets).
+With a tracker in Settings → Tickets, pasting a ticket's link or key as a new to-do's title fills it in from the ticket: the ticket's title, its description as the notes if they're empty, and the ticket in *Tickets*, so the session starts linked to it. The line under the title says which ticket it came from, or why it couldn't. Jira Cloud's descriptions come as text, with lists, links and code kept. See [Tickets](#tickets). A tracker can also bring in every ticket assigned to you as a to-do, and new ones as they come; see [Importing to-dos](#importing-to-dos).
 
 **Start** opens Claude in the to-do's folder, in your terminal, running `claude --session-id <new id> --name "<the to-do's title>"`, so the session is named after the to-do in its tab's title and Claude's session list. Once another app is installed, the to-do's **Start with** chooses Claude, Codex, Copilot, OpenCode, Cursor or Antigravity, or leaves it to Settings; see [Codex](#codex), [GitHub Copilot](#github-copilot), [OpenCode](#opencode), [Cursor CLI](#cursor-cli) and [Antigravity CLI](#antigravity-cli). A to-do doesn't need a folder: without one, it starts in Settings → To-dos → **Start in**, your repos folder unless you set another, where Claude can make a new project. The card says where it will start.
 
@@ -359,7 +359,7 @@ The gear button in the header opens Settings, one section at a time, picked from
 - **GitHub Issues:** nothing; it uses `gh`'s sign-in.
 - **Zendesk:** the address, and an email and API token, or an OAuth access token.
 
-**Test** signs in and says as whom, or what's wrong; a tracker is tested as it's saved. **Edit** keeps the saved token unless you type a new one, and **Remove** asks for a second click. A tracker whose last lookup failed says why. See [Tickets](#tickets) for linking them to cards.
+**Test** signs in and says as whom, or what's wrong; a tracker is tested as it's saved. **Edit** keeps the saved token unless you type a new one, and **Remove** asks for a second click. A tracker whose last lookup failed says why. *Import to-dos* makes a to-do of each ticket assigned to you, with *Import every* and **Import now** below the list; see [Importing to-dos](#importing-to-dos). See [Tickets](#tickets) for linking them to cards.
 
 **To-dos**: where a to-do's folder is chosen from (the repo menu or any folder), and the folder that choice starts at. See [To-dos](#to-dos).
 
@@ -462,6 +462,17 @@ The **Ticket done** filter tab shows the sessions whose tickets are all done or 
 
 **Complete** posts what's ticked, then closes the session. If something fails, the dialog stays open and says why; what was already posted isn't posted again, and **Complete anyway** closes the session without the rest. Writing needs a token that can write: for a Jira scoped token, `write:jira-work`.
 
+### Importing to-dos
+
+Tick *Import to-dos* on a tracker in Settings → Tickets, and each ticket assigned to you there that isn't done becomes a [to-do](#to-dos), filled in as pasting its key would: its title, its description as the notes, and the ticket in its Tickets. *Its to-dos start in* gives them a folder; left empty, they start where other to-dos do.
+
+- **What's asked for:** the 100 most recently updated tickets assigned to you that aren't done or closed. In Jira, `assignee = currentUser() AND statusCategory != Done`; in Linear, your assigned issues not in a completed or cancelled state; on GitHub, the open issues assigned to you in every repository `gh` can see, without pull requests; in Zendesk, `assignee:me status<solved`. A Jira or Linear tracker's key prefixes limit it to those projects or teams.
+- **When:** as the dashboard starts, then every 5 minutes, or as often as *Import every* says. **Import now** imports at once, and so does saving a tracker with Import on.
+- **Once each:** the first import brings in everything assigned to you; after that, only tickets it hasn't seen. A ticket that's been imported is never imported again, so a to-do you edit, start or delete stays that way. To have one back, paste its key into **+ To-do**. A ticket that a to-do already has isn't imported either.
+- **Done tickets:** a to-do whose ticket is then done or given to someone else stays. Its chip shows the ticket's status.
+
+Each tracker's row says when it last imported and how many to-dos that added, or what went wrong. Importing only reads from the tracker. What each tracker has imported is kept in `~/.tabherd/imported.json`, and removing the tracker forgets it.
+
 ## History
 
 The clock button in the header lists sessions that have closed, newest first and grouped by day. Each entry has the session's name, folder, branch and last prompt, and a filter searches all of those. **Resume** opens Claude in the session's folder, in your terminal, running `claude --resume <id>`, so the conversation carries on where it stopped. **Copy resume command** copies a command that does the same, for running yourself.
@@ -533,7 +544,7 @@ All of it is read-only, from files the coding agents already write, and from the
 
 A session file whose process has exited, or whose PID now belongs to another process, is ignored.
 
-The only files the server writes are its own, in `~/.tabherd`: `settings.json` holds the settings that aren't kept in the browser, with its secrets encrypted (see [Secrets](#secrets)), `secret.key` the key for them on Windows, `history.json` the closed sessions, `todos.json` the to-dos, `groups.json` the groups, with the sessions moved between them by hand, `saved-sessions.json` the sessions Save and close saved last, `completed.json` the sessions marked complete, `tickets.json` the tickets sessions claimed and the last status of each, `status-times.json` how long each card has spent in each status, and `updates.json` what the last check for a new version found.
+The only files the server writes are its own, in `~/.tabherd`: `settings.json` holds the settings that aren't kept in the browser, with its secrets encrypted (see [Secrets](#secrets)), `secret.key` the key for them on Windows, `history.json` the closed sessions, `todos.json` the to-dos, `groups.json` the groups, with the sessions moved between them by hand, `saved-sessions.json` the sessions Save and close saved last, `completed.json` the sessions marked complete, `tickets.json` the tickets sessions claimed and the last status of each, `imported.json` the tickets each tracker has imported as to-dos, `status-times.json` how long each card has spent in each status, and `updates.json` what the last check for a new version found.
 
 ## Safety
 

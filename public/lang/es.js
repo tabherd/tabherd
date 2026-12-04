@@ -491,6 +491,26 @@
   '{keys}: not found in your trackers.': '{keys}: no se encontró en tus gestores.',
   '{key} taken off. Link it again with + Ticket.': 'Se quitó {key}. Vincúlalo de nuevo con + Ticket.',
   'Looking up tickets: {problem}': 'Al buscar tickets: {problem}',
+  // Importing to-dos from a tracker.
+  'Import to-dos': 'Importar tareas',
+  "Each ticket assigned to you that isn't done becomes a to-do, once. New ones keep coming in. A to-do you change or delete isn't made again.":
+    'Cada ticket asignado a ti que no esté hecho se convierte en una tarea, una sola vez. Los nuevos siguen llegando. Una tarea que cambies o borres no se vuelve a crear.',
+  'Its to-dos start in': 'Sus tareas empiezan en',
+  'Import every (minutes)': 'Importar cada (minutos)',
+  "Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.":
+    'Los gestores con Importar activado crean una tarea de cada ticket asignado a ti que no esté hecho, una sola vez. Una tarea que cambies o borres no se vuelve a crear.',
+  'Import now': 'Importar ahora',
+  'Importing…': 'Importando…',
+  'Imports to-dos': 'Importa tareas',
+  'Importing to-dos: {problem}': 'Al importar tareas: {problem}',
+  'Imports to-dos: nothing new, {time}': 'Importa tareas: nada nuevo, {time}',
+  'Imported {n} to-do {time}': 'Importó {n} tarea {time}',
+  'Imported {n} to-dos {time}': 'Importó {n} tareas {time}',
+  'Imported {n} to-do': 'Se importó {n} tarea',
+  'Imported {n} to-dos': 'Se importaron {n} tareas',
+  "gh couldn't list them.": 'gh no pudo listarlos.',
+  'Give a number of minutes, from 1 to 1440.': 'Indica un número de minutos, de 1 a 1440.',
+  "That isn't a folder on this computer. Give its full path, or leave it empty.": 'Esa no es una carpeta de este ordenador. Indica su ruta completa, o déjalo vacío.',
   // Complete's dialog, for a session with tickets.
   "It closes, once its turn ends if it's working, and History marks it complete. Its tickets can be updated first: nothing is posted to them unless it's ticked.":
     'Se cierra, cuando termine su turno si está trabajando, y el Historial la marca como completada. Antes se pueden actualizar sus tickets: no se publica nada en ellos si no está marcado.',

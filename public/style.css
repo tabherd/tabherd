@@ -1012,6 +1012,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, .msg .text:focus-v
 /* A field the chosen type doesn't use. Without this, .field's grid shows it. */
 #tracker-dialog .field[hidden] { display: none; }
 .tracker-help { margin-top: 10px; }
+/* Importing to-dos: how often, and Import now. */
+#ticket-import { margin-top: 14px; }
+#ticket-import .field { max-width: 180px; margin-bottom: 6px; }
 .filter-pick { margin-top: 14px !important; }
 .filter-pick legend { margin-bottom: 6px; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px; }
