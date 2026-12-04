@@ -2,7 +2,9 @@
 
 Notable changes in each release. Version numbers follow [Semantic Versioning](https://semver.org). The release build takes each release's notes from its section here.
 
-## Unreleased
+## 0.7.0-beta.1 - 2026-12-04
+
+A prerelease with everything since 0.6.1, to try before 0.7.0: cards for Zed's agent and for Antigravity's command-line agent, to-dos imported from trackers, OpenCode and Cursor CLI sessions started from to-dos and the repo menu, where each card's time went, and more than one Claude account. Tabherd also moves to its own organization on GitHub.
 
 - Tabherd has moved to its own organization on GitHub: [github.com/tabherd/tabherd](https://github.com/tabherd/tabherd), with its Homebrew tap at `tabherd/tap` (`brew install tabherd/tap/tabherd`). The old addresses forward to the new ones, so a copy installed before still finds its updates, and `brew upgrade` still works with the old tap.
 - Trackers can import to-dos: tick *Import to-dos* on a tracker in Settings → Tickets, and each ticket assigned to you there that isn't done becomes a to-do, with its title, description and ticket, and optionally a folder to start in. New tickets come in every 5 minutes, or as often as Settings → Tickets says, and **Import now** checks at once. A ticket is only ever imported once, so a to-do you change or delete stays that way. Works with Jira, Linear, GitHub Issues and Zendesk.
