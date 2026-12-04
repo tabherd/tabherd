@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const vm = require('vm');
 
 process.env.TABHERD_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tabherd-test-'));
 const filters = require('../lib/filters');
@@ -68,4 +69,27 @@ test('a filter needs a name of its own', () => {
 test('every filter can go, leaving only All', () => {
   assert.ok(filters.setFilters([]).ok);
   assert.deepEqual(filters.list(), []);
+});
+
+// The page matches cards to filters, in public/app.js, which runs only in the
+// browser: its two functions are lifted out and run here as they're written.
+function pageMatcher() {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+  const ticketStatus = app.match(/^const ticketStatus = [\s\S]*?^};$/m)[0];
+  const matchesFilter = app.match(/^function matchesFilter\([\s\S]*?^}$/m)[0];
+  const filterStatus = (x) => x.status;
+  return vm.runInNewContext(`${ticketStatus}\n${matchesFilter}\nmatchesFilter`, { filterStatus });
+}
+
+test('a filter that asks for to-dos shows those with no ticket, whatever tickets it picks', () => {
+  const matches = pageMatcher();
+  const todo = { id: 'Todo', statuses: ['needs', 'idle'], apps: [], groups: [], tickets: ['todo', 'progress'], todos: true, text: '' };
+  const ticket = (category) => ({ tickets: [{ key: 'HYD-1', category }] });
+  assert.equal(matches(todo, { title: 'Ask Chuck' }, true), true, 'written by hand, it has no ticket');
+  assert.equal(matches(todo, ticket('todo'), true), true);
+  assert.equal(matches(todo, ticket('done'), true), false, "one with tickets still goes by their status");
+  assert.equal(matches({ ...todo, todos: false }, { title: 'Ask Chuck' }, true), false, 'only when the filter asks for to-dos');
+  assert.equal(matches({ ...todo, text: 'pricebook' }, { title: 'Ask Chuck' }, true), false, 'and its words still have to match');
+  assert.equal(matches(todo, { status: 'idle' }, false), false, 'a session with no ticket is still left out');
+  assert.equal(matches(todo, { status: 'idle', ...ticket('progress') }, false), true);
 });

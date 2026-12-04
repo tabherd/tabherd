@@ -1880,13 +1880,16 @@ $('group-filter').addEventListener('change', (e) => {
 const filterDef = (id) => (snap?.filters || []).find((f) => f.id === id) || null;
 
 // Whether a card shows under a filter, or under All (null). To-do cards have
-// no status, so they show under the filters that ask for them.
+// no status, so they show under the filters that ask for them. A to-do with
+// no ticket shows whatever tickets the filter picks: asking for to-dos asks
+// for the ones written by hand too, not only those a ticket's status lets in.
 function matchesFilter(f, x, isTodo) {
   if (!f) return true;
   if (isTodo ? !f.todos : f.statuses.length && !f.statuses.includes(filterStatus(x))) return false;
   if (f.apps.length && !f.apps.includes(x.app || 'claude')) return false;
   if (f.groups.length && !f.groups.includes(x.group || 'none')) return false;
-  if (f.tickets.length && !f.tickets.includes(ticketStatus(x))) return false;
+  const tickets = ticketStatus(x);
+  if (f.tickets.length && !(isTodo && tickets === 'none') && !f.tickets.includes(tickets)) return false;
   if (f.text) {
     const words = [x.name, x.title, x.cwd, x.where].filter(Boolean).join(' ').toLowerCase();
     if (!f.text.toLowerCase().split(' ').every((w) => words.includes(w))) return false;

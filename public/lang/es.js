@@ -105,8 +105,8 @@
   'Name or folder has': 'El nombre o la carpeta contiene',
   'Any words': 'Cualquier palabra',
   'Show to-dos': 'Mostrar tareas',
-  'To-dos have no status, so they show if their app, group, tickets and words match.':
-    'Las tareas no tienen estado, así que se muestran si coinciden su app, su grupo, sus tickets y sus palabras.',
+  'To-dos have no status, so they show if their app, group and words match, and their tickets if they have any.':
+    'Las tareas no tienen estado, así que se muestran si coinciden su app, su grupo y sus palabras, y sus tickets si los tienen.',
   'Ticket done': 'Ticket hecho',
   'To do': 'Por hacer',
   'In progress': 'En curso',
