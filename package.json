@@ -1,6 +1,6 @@
 {
   "name": "tabherd",
-  "version": "0.6.1",
+  "version": "0.7.0-beta.1",
   "description": "A dashboard for your coding agents (Claude Code, Codex, GitHub Copilot, OpenCode and Cursor CLI): which sessions need you, which are working, and what they last said",
   "keywords": [
     "claude-code",

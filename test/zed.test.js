@@ -78,7 +78,7 @@ test('threads.db is read as Zed writes it, with the columns it has', { skip: noS
   assert.equal(metas.find((m) => m.id === OTHER).parentId, ID);
   assert.equal(zed.decode('json', json).title, 'Fix the build');
 
-  const found = zed.historyThreads(0, () => false, file);
+  const found = zed.threadsDb(file).history(0);
   assert.deepEqual(
     found.map((f) => f.id),
     [ID],

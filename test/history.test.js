@@ -48,6 +48,15 @@ test("a closed OpenCode session is still there after a restart, with its ses_ ID
   assert.equal(again.find(id)?.app, 'opencode', 'kept, so Resume runs OpenCode on it');
 });
 
+test("a closed Herdbell Editor thread keeps the link its status file last gave, for Resume", () => {
+  const id = '01900000-0000-7000-8000-0000000000c1';
+  const link = `herdbell-editor://agent/thread/${id}`;
+  history.observe([{ ...session(id, 2), app: 'herdbell-editor', bell: 'herdbell-editor', link }], 6700);
+  history.observe([], 6800);
+  assert.deepEqual([history.find(id).app, history.find(id).link], ['herdbell-editor', link]);
+  assert.equal(history.find(USED).link, null, 'other sessions have none');
+});
+
 test('a background run is kept as one, to list or hide in History', () => {
   const id = '01900000-0000-7000-8000-0000000000d0';
   history.observe([{ ...session(id, 1), background: true, name: 'PR review api#12' }], 8000);

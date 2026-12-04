@@ -22,6 +22,7 @@ const opencode = require('./lib/opencode');
 const cursor = require('./lib/cursor');
 const antigravity = require('./lib/antigravity');
 const zed = require('./lib/zed');
+const herdbell = require('./lib/herdbell');
 const comfy = require('./lib/comfy');
 const localai = require('./lib/localai');
 const ollama = require('./lib/ollama');
@@ -251,10 +252,11 @@ const trackersForPage = () => ({
 async function trackerAction(res, name, body) {
   const list = settings.get().trackers;
   if (name === 'list') return send(res, 200, trackersForPage());
-  if (name === 'test') {
+  if (name === 'test' || name === 'statuses') {
     const t = list.find((x) => x.id === body.id);
     if (!t) return send(res, 404, { ok: false, error: 'That tracker is gone.' });
-    return send(res, 200, await trackers.test(t));
+    // The statuses it could import from, for its dialog's checkboxes.
+    return send(res, 200, await (name === 'test' ? trackers.test(t) : trackers.statuses(t)));
   }
   const result = name === 'save' ? trackers.save(list, body.tracker) : { ok: true, list: trackers.remove(list, body.id) };
   if (!result.ok) return send(res, 400, result);
@@ -360,6 +362,14 @@ async function action(res, sessionId, name) {
     const result = name === 'unload' ? await comfy.unload(agent) : await comfy.cancel(agent);
     return send(res, result.ok ? 200 : 500, result);
   }
+  // A bell's thread, or Claude Code or Codex run by a bell: Go to window opens
+  // the link its status file gives, Catch up sends the prompt with its send
+  // command, and Stop cancels its turn with its cancel command. The file is
+  // read again first, and must have that action, with its process running.
+  if (agent.bell) {
+    const result = await herdbell.act(agent, name, { prompt: CATCH_UP_PROMPT });
+    return send(res, result.ok ? 200 : 500, result);
+  }
   // A VS Code Copilot session runs in VS Code's agent host, with every other
   // VS Code session: its window can be brought up, and that's all.
   if (agent.app === 'copilot' && agent.entrypoint === 'vscode' && name !== 'focus' && name !== 'open-folder') {
@@ -416,7 +426,7 @@ async function action(res, sessionId, name) {
 
 // The sessions Save and close takes: Claude's, Codex's, OpenCode's,
 // Cursor's and Antigravity's in a terminal. Not background runs, which have no tab, nor
-// sessions in a VS Code panel or in Zed, which have no shell to close.
+// sessions in a VS Code panel, in Zed or in a bell, which have no shell to close.
 const closable = (a) =>
   (a.app === 'claude' && !a.background && (!a.kind || a.kind === 'interactive') && (!a.entrypoint || a.entrypoint === 'cli')) ||
   (a.app === 'codex' && !a.editor) ||
@@ -642,9 +652,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, result.ok ? 200 : 400, result.ok ? { ...result, settings: forPage(result.settings) } : result);
     }
 
-    // Settings → Tickets: list, save, remove or test a tracker. Even listing
-    // needs the token, as it has the trackers' addresses and emails.
-    const trackerRoute = url.pathname.match(/^\/api\/tickets\/trackers\/(list|save|remove|test)$/);
+    // Settings → Tickets: list, save, remove or test a tracker, or list its
+    // statuses. Even listing needs the token, as it has the trackers'
+    // addresses and emails.
+    const trackerRoute = url.pathname.match(/^\/api\/tickets\/trackers\/(list|save|remove|test|statuses)$/);
     if (trackerRoute) {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
@@ -703,6 +714,12 @@ const server = http.createServer(async (req, res) => {
       if (!past) return send(res, 404, { ok: false, error: 'That session is not in the history.' });
       if (past.app === 'zed') return send(res, 400, { ok: false, error: "Zed's threads are reopened in Zed, from its agent panel's history." });
       if (history.isLive(past.id)) return send(res, 409, { ok: false, error: 'That session is already running.' });
+      // A bell's thread opens again through the link its status file last
+      // gave, which starts the bell's app if it isn't running.
+      if (past.app === herdbell.EDITOR || past.app === 'herdbell') {
+        const result = await herdbell.reopen(past);
+        return send(res, result.ok ? 200 : 400, result);
+      }
       if (!fs.existsSync(past.cwd)) return send(res, 400, { ok: false, error: `Its folder no longer exists: ${past.cwd}` });
       // The ID comes from the history's own records, which only hold session IDs.
       const result = await openTab(past.cwd, sessionCommand(past.app || 'claude', past.id, past.claudeDir));

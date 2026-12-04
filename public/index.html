@@ -581,6 +581,11 @@
         <span>Its to-dos start in</span>
         <input id="tracker-import-folder" type="text" autocomplete="off" spellcheck="false">
       </label>
+      <fieldset id="tracker-statuses-field" class="filter-pick">
+        <legend>Import from these statuses</legend>
+        <div id="tracker-statuses" class="checks"></div>
+        <p id="tracker-statuses-note" class="settings-help"></p>
+      </fieldset>
       <div class="confirm-actions">
         <button type="button" id="tracker-cancel" class="btn">Cancel</button>
         <button type="submit" id="tracker-save" class="btn btn-primary">Add tracker</button>
@@ -675,7 +680,7 @@
     <form method="dialog">
       <h2 data-i18n>Stop <span id="confirm-name"></span>?</h2>
       <p id="confirm-what"></p>
-      <p>You can reopen the conversation later with:</p>
+      <p id="confirm-reopen">You can reopen the conversation later with:</p>
       <pre id="confirm-resume"></pre>
       <div class="confirm-actions">
         <button value="cancel" class="btn" autofocus>Cancel</button>

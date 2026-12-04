@@ -27,6 +27,9 @@
   'A Cursor CLI session': 'Una sesión de Cursor CLI',
   'An Antigravity CLI session': 'Una sesión de Antigravity CLI',
   "A thread in Zed's agent panel": 'Un hilo del panel de agente de Zed',
+  "A thread in Herdbell Editor's agent panel": 'Un hilo del panel de agente de Herdbell Editor',
+  'A thread from an app that writes Herdbell status files': 'Un hilo de una aplicación que escribe archivos de estado de Herdbell',
+  'Agent: {agent}': 'Agente: {agent}',
   'A ComfyUI job': 'Un trabajo de ComfyUI',
   'From LocalAI': 'De LocalAI',
   'From Ollama': 'De Ollama',
@@ -140,6 +143,7 @@
   'Take this off the dashboard': 'Quitarlo del panel',
   'Stopped {name}': 'Se detuvo {name}',
   'Cancelled {name}': 'Se canceló {name}',
+  "Cancelled {name}'s turn": 'Se canceló el turno de {name}',
   'Unloaded {name}': 'Se liberó {name}',
   '{label}?': '¿{label}?',
   'Git branch': 'Rama de git',
@@ -202,6 +206,8 @@
     'Esto interrumpe su turno actual y cierra OpenCode en su ventana, PID {pid}. Se pierde lo que el turno no haya terminado.',
   "This interrupts its current turn. What the turn hasn't finished is lost. Its window isn't known, so close that yourself.":
     'Esto interrumpe su turno actual. Se pierde lo que el turno no haya terminado. No se sabe cuál es su ventana, así que ciérrala tú.',
+  "This cancels its current turn, through {app}. What the turn hasn't finished is lost.":
+    'Esto cancela su turno actual, a través de {app}. Se pierde lo que el turno no haya terminado.',
   'You can reopen the conversation later with:': 'Puedes volver a abrir la conversación más tarde con:',
   'Stop agent': 'Detener agente',
   'Interrupted {name}. Close its window to end it.': 'Se interrumpió {name}. Cierra su ventana para terminarla.',
@@ -389,6 +395,7 @@
     'Sesiones cerradas en los últimos 30 días. Reanudar abre una pestaña del terminal en la carpeta de la sesión y sigue la conversación.',
   Resume: 'Reanudar',
   'Open a terminal tab in its folder and continue the conversation': 'Abrir una pestaña del terminal en su carpeta y seguir la conversación',
+  'Open it in {app}': 'Abrirlo en {app}',
   'Ran in the background, with claude -p': 'Se ejecutó en segundo plano, con claude -p',
   '{n} closed session': '{n} sesión cerrada',
   '{n} closed sessions': '{n} sesiones cerradas',
@@ -496,6 +503,13 @@
   "Each ticket assigned to you that isn't done becomes a to-do, once. New ones keep coming in. A to-do you change or delete isn't made again.":
     'Cada ticket asignado a ti que no esté hecho se convierte en una tarea, una sola vez. Los nuevos siguen llegando. Una tarea que cambies o borres no se vuelve a crear.',
   'Its to-dos start in': 'Sus tareas empiezan en',
+  'Import from these statuses': 'Importar desde estos estados',
+  'Asking it for its statuses…': 'Pidiéndole sus estados…',
+  "Tickets in a status you untick aren't imported. Once one moves to a ticked status, it is.":
+    'Los tickets en un estado que desmarques no se importan. Cuando uno pasa a un estado marcado, sí.',
+  'It has no statuses to choose from.': 'No tiene estados entre los que elegir.',
+  "Couldn't list its statuses: {problem}": 'No se pudieron listar sus estados: {problem}',
+  'Save it, then edit it to choose which statuses it imports from.': 'Guárdalo y luego edítalo para elegir desde qué estados importa.',
   'Import every (minutes)': 'Importar cada (minutos)',
   "Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.":
     'Los gestores con Importar activado crean una tarea de cada ticket asignado a ti que no esté hecho, una sola vez. Una tarea que cambies o borres no se vuelve a crear.',
@@ -787,4 +801,8 @@
   'A group needs a name.': 'Un grupo necesita un nombre.',
   'That group no longer exists.': 'Ese grupo ya no existe.',
   'A to-do needs a title.': 'Una tarea necesita un título.',
+  "It's waiting for your approval or answer. Use Go to window and answer it first.":
+    'Está esperando tu aprobación o tu respuesta. Usa Ir a la ventana y responde primero.',
+  "That link isn't a URL, so it wasn't opened.": 'Ese enlace no es una URL, así que no se abrió.',
+  'It has no link to open it again with.': 'No tiene ningún enlace con el que volver a abrirlo.',
 };
