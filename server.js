@@ -251,10 +251,11 @@ const trackersForPage = () => ({
 async function trackerAction(res, name, body) {
   const list = settings.get().trackers;
   if (name === 'list') return send(res, 200, trackersForPage());
-  if (name === 'test') {
+  if (name === 'test' || name === 'statuses') {
     const t = list.find((x) => x.id === body.id);
     if (!t) return send(res, 404, { ok: false, error: 'That tracker is gone.' });
-    return send(res, 200, await trackers.test(t));
+    // The statuses it could import from, for its dialog's checkboxes.
+    return send(res, 200, await (name === 'test' ? trackers.test(t) : trackers.statuses(t)));
   }
   const result = name === 'save' ? trackers.save(list, body.tracker) : { ok: true, list: trackers.remove(list, body.id) };
   if (!result.ok) return send(res, 400, result);
@@ -642,9 +643,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, result.ok ? 200 : 400, result.ok ? { ...result, settings: forPage(result.settings) } : result);
     }
 
-    // Settings → Tickets: list, save, remove or test a tracker. Even listing
-    // needs the token, as it has the trackers' addresses and emails.
-    const trackerRoute = url.pathname.match(/^\/api\/tickets\/trackers\/(list|save|remove|test)$/);
+    // Settings → Tickets: list, save, remove or test a tracker, or list its
+    // statuses. Even listing needs the token, as it has the trackers'
+    // addresses and emails.
+    const trackerRoute = url.pathname.match(/^\/api\/tickets\/trackers\/(list|save|remove|test|statuses)$/);
     if (trackerRoute) {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });

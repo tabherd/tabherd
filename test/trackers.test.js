@@ -130,6 +130,17 @@ function searchStandIn() {
       if (req.url === '/cloud/rest/api/3/search/jql') return reply(200, { issues: [issue('ABC-2', 'In Progress', 'indeterminate'), issue('ABC-1', 'To Do', 'new'), { key: 'not a key' }], isLast: true });
       if (req.url === '/dc/rest/api/2/search') return reply(200, { issues: [issue('OPS-7', 'Open', 'new')], total: 1 });
       if (req.url === '/badproject/rest/api/3/search/jql') return reply(400, { errorMessages: ["The value 'NOPE' does not exist for the field 'project'."] });
+      if (req.url === '/cloud/rest/api/3/status') {
+        const status = (name, key) => ({ id: name, name, statusCategory: { key } });
+        return reply(200, [status('In Progress', 'indeterminate'), status('To Do', 'new'), status('Done', 'done'), status('To Do', 'new'), status("Won't Do", 'done')]);
+      }
+      if (req.url === '/linear' && /teams\(/.test(asked.at(-1).body?.query || '')) {
+        if (req.headers.authorization !== 'lin_api_ok') return reply(400, { errors: [{ message: 'Authentication required, not authenticated' }] });
+        const state = (name, type, position) => ({ name, type, position });
+        const eng = { key: 'ENG', states: { nodes: [state('In Progress', 'started', 2), state('Done', 'completed', 3), state('Todo', 'unstarted', 1), state('Triage', 'triage', 0), state('Canceled', 'canceled', 4)] } };
+        const ops = { key: 'OPS', states: { nodes: [state('Backlog', 'backlog', 0), state('Todo', 'unstarted', 1), state('In Review', 'started', 3)] } };
+        return reply(200, { data: { teams: { nodes: [eng, ops] } } });
+      }
       if (req.url === '/linear') {
         if (req.headers.authorization !== 'lin_api_ok') return reply(400, { errors: [{ message: 'Authentication required, not authenticated' }] });
         const node = { identifier: 'ENG-42', title: 'Tidy the CSS', url: 'https://linear.app/acme/issue/ENG-42/tidy', state: { name: 'Backlog', type: 'backlog' }, assignee: { name: 'Lin' } };
@@ -213,4 +224,86 @@ test("GitHub's assigned issues come from gh, without pull requests, their keys i
   assert.ok(args[args.indexOf('--jq') + 1].includes('select(.pull_request == null)'), 'pull requests are left out before they leave gh');
   trackers.useGh(async () => ({ ok: false, stdout: '', stderr: 'HTTP 401: Bad credentials' }));
   assert.deepEqual(await trackers.assigned(gh), { ok: false, auth: true, error: "gh isn't signed in. Run gh auth login." });
+});
+
+test('a tracker keeps the statuses Settings unticked, so a new status is imported until it is', () => {
+  const plain = trackers.save([], JIRA).tracker;
+  assert.deepEqual(plain.skipStatuses, [], 'every status, at first');
+  const some = trackers.save([], { ...JIRA, skipStatuses: [' Triage ', 'In Review', 'Triage'] }).tracker;
+  assert.deepEqual(some.skipStatuses, ['Triage', 'In Review'], 'trimmed, each once');
+  const gh = trackers.save([], { type: 'github', name: 'GitHub', skipStatuses: ['Open'] }).tracker;
+  assert.deepEqual(gh.skipStatuses, [], 'GitHub imports open issues, so it has none to leave out');
+  for (const bad of [[''], [7], ['x'.repeat(101)], ['a\nb'], Array.from({ length: 201 }, (_, i) => `S${i}`), 'Triage']) {
+    assert.match(trackers.save([], { ...JIRA, skipStatuses: bad }).error, /Leave out at most 200 statuses/);
+  }
+  assert.deepEqual(trackers.cleanList([{ ...some, skipStatuses: undefined }])[0].skipStatuses, [], 'one saved before there were any is left as it was');
+});
+
+test("an import leaves out the tickets in a status that's unticked", async () => {
+  const s = await searchStandIn();
+  trackers.endpoints.linear = `${s.base}/linear`;
+  const t = (fields) => trackers.save([], fields).tracker;
+  try {
+    await trackers.assigned(t({ ...JIRA, url: `${s.base}/cloud`, skipStatuses: ['In Review', 'Say "hi" \\ bye'] }));
+    assert.equal(
+      s.asked.find((a) => a.url.endsWith('/search/jql')).body.jql,
+      'assignee = currentUser() AND statusCategory != Done AND project in ("ABC", "OPS") AND status not in ("In Review", "Say \\"hi\\" \\\\ bye") ORDER BY updated DESC',
+      'each name quoted, with its quotes and backslashes escaped',
+    );
+
+    await trackers.assigned(t({ type: 'linear', name: 'L', token: 'lin_api_ok', prefixes: ['ENG'], skipStatuses: ['Triage'] }));
+    assert.deepEqual(s.asked.find((a) => a.url === '/linear').body.variables.filter, {
+      state: { type: { nin: ['completed', 'canceled', 'duplicate'] }, name: { nin: ['Triage'] } },
+      team: { key: { in: ['ENG'] } },
+    });
+
+    await trackers.assigned(t({ type: 'zendesk', name: 'Z', url: `${s.base}/zd`, email: 'me@example.com', token: 'z', skipStatuses: ['Hold', 'Pending', 'status:solved'] }));
+    const zdUrl = new URL(s.asked.find((a) => a.url.startsWith('/zd/')).url, s.base);
+    assert.equal(zdUrl.searchParams.get('query'), 'type:ticket assignee:me status<solved -status:pending -status:hold', "only Zendesk's own statuses reach the query");
+  } finally {
+    s.server.close();
+  }
+});
+
+test('each tracker lists the statuses an import could bring tickets in from', async () => {
+  const s = await searchStandIn();
+  trackers.endpoints.linear = `${s.base}/linear`;
+  const t = (fields) => trackers.save([], fields).tracker;
+  try {
+    assert.deepEqual(await trackers.statuses(t({ ...JIRA, url: `${s.base}/cloud` })), {
+      ok: true,
+      statuses: [
+        { name: 'To Do', category: 'todo' },
+        { name: 'In Progress', category: 'progress' },
+      ],
+    }, "the site's, not done, each once, to do first");
+
+    const linear = await trackers.statuses(t({ type: 'linear', name: 'L', token: 'lin_api_ok', prefixes: ['ENG', 'OPS'] }));
+    assert.deepEqual(
+      linear.statuses.map((x) => [x.name, x.category]),
+      [
+        ['Triage', 'todo'],
+        ['Backlog', 'todo'],
+        ['Todo', 'todo'],
+        ['In Progress', 'progress'],
+        ['In Review', 'progress'],
+      ],
+      "its teams' states in Linear's order, not finished, each name once",
+    );
+    const asked = s.asked.filter((a) => a.url === '/linear').at(-1).body;
+    assert.deepEqual(asked.variables, { filter: { key: { in: ['ENG', 'OPS'] } } }, "only its prefixes' teams");
+    await trackers.statuses(t({ type: 'linear', name: 'L', token: 'lin_api_ok' }));
+    assert.deepEqual(s.asked.filter((a) => a.url === '/linear').at(-1).body.variables, { filter: null }, 'without prefixes, every team');
+    assert.deepEqual(await trackers.statuses(t({ type: 'linear', name: 'L', token: 'bad' })), { ok: false, auth: true, error: 'It refused the sign-in. Check its token.' });
+
+    assert.deepEqual(
+      (await trackers.statuses(t({ type: 'zendesk', name: 'Z', url: `${s.base}/zd`, email: 'me@example.com', token: 'z' }))).statuses.map((x) => x.name),
+      ['New', 'Open', 'Pending', 'Hold'],
+      'Zendesk has its own four before solved',
+    );
+    assert.deepEqual(await trackers.statuses(t({ type: 'github', name: 'GitHub' })), { ok: true, statuses: [] });
+    assert.deepEqual(await trackers.statuses(t({ ...JIRA, token: '' })), { ok: false, auth: true, error: 'Set its token first.' });
+  } finally {
+    s.server.close();
+  }
 });
