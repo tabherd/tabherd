@@ -34,6 +34,7 @@ const statusTimes = require('./lib/status-times');
 const secrets = require('./lib/secrets');
 const trackers = require('./lib/trackers');
 const tickets = require('./lib/tickets');
+const ticketImport = require('./lib/ticket-import');
 const updates = require('./lib/updates');
 
 const PORT = Number(process.env.PORT) || 4317;
@@ -242,6 +243,8 @@ const trackersForPage = () => ({
   trackers: trackers.forPage(settings.get().trackers),
   // Each tracker's last failed lookup, if it hasn't answered since.
   problems: tickets.problems(),
+  // How each importing tracker's last import went.
+  imports: ticketImport.status(),
   secrets: { ...secrets.status(), unreadable: settings.unreadableKeys() },
 });
 
@@ -257,8 +260,10 @@ async function trackerAction(res, name, body) {
   if (!result.ok) return send(res, 400, result);
   const saved = settings.update({ trackers: result.list }, { internal: true });
   if (!saved.ok) return send(res, 500, saved);
-  // What was read with its old sign-in, or from it, goes.
+  // What was read with its old sign-in, or from it, goes. What a removed
+  // tracker imported is forgotten too.
   tickets.forget(name === 'save' ? result.tracker.id : body.id);
+  if (name === 'remove') ticketImport.forget(body.id);
   cached = null;
   return send(res, 200, { ...trackersForPage(), id: result.tracker?.id });
 }
@@ -626,6 +631,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const result = settings.update(body);
       if (result.ok) configureApps();
+      if (result.ok && 'importMinutes' in body) ticketImport.schedule();
       // Every dashboard hears the answer to checking for updates, and a yes
       // checks now. Prereleases on or off needs no new check.
       if (result.ok && ('updateCheck' in body || 'updatePrereleases' in body)) {
@@ -643,6 +649,16 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
       return await trackerAction(res, trackerRoute[1], await readJson(req));
+    }
+
+    // Import now, from every tracker whose Import is on, or one just saved.
+    // Answers as the tracker list does, with how it went.
+    if (url.pathname === '/api/tickets/import') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+      if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
+      const body = await readJson(req);
+      const added = await ticketImport.run(typeof body?.id === 'string' ? body.id : null);
+      return send(res, 200, { ...trackersForPage(), added });
     }
 
     // A newer Tabherd's notes, and how to update this copy, for the update dialog.
@@ -870,6 +886,11 @@ async function main() {
     // Only once Settings says yes, and then once a day.
     checkForUpdates().catch(() => {});
     setInterval(() => checkForUpdates().catch(() => {}), 60 * 60 * 1000).unref();
+    // Only trackers whose Import is on are asked.
+    ticketImport.start(() => {
+      cached = null;
+      if (streams.size) pushSnapshot();
+    });
     if (process.argv.includes('--exit-when-idle')) {
       setInterval(() => !streams.size && Date.now() - lastRequestAt > IDLE_EXIT_MS && process.exit(0), 30000).unref();
     }

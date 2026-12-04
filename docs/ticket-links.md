@@ -1,6 +1,6 @@
 # Ticket links
 
-*Spec, 2026-11-25, revised with the owner's answers. All three phases are built: trackers and encrypted settings, links, and writing back on Complete; see [Phases](#phases). A to-do from a ticket, from [Later](#later), is built too (2026-11-26).*
+*Spec, 2026-11-25, revised with the owner's answers. All three phases are built: trackers and encrypted settings, links, and writing back on Complete; see [Phases](#phases). A to-do from a ticket, from [Later](#later), is built too (2026-11-26), and so is [importing to-dos](#importing-to-dos) (2026-12-04).*
 
 A session's card shows the tickets it's working on, from Jira, Linear, GitHub Issues and Zendesk, as chips with each ticket's status that open it. Several systems can be connected at once. Completing a session can then comment on its tickets and move them to done, after asking.
 
@@ -110,10 +110,32 @@ How each writes:
 - **GitHub:** `gh api -X POST repos/<owner>/<repo>/issues/<n>/comments -f body=…`.
 - **Zendesk:** `PUT …/tickets/<id>.json` with `{ "ticket": { "comment": { "body": …, "public": false } } }`, plus `"status": "solved"` if ticked.
 
+## Importing to-dos
+
+*Spec, 2026-12-04, from the owner's answers.*
+
+Each tracker can import to-dos: every ticket assigned to you that isn't done becomes a to-do, once. New tickets keep coming in. A ticket that's already been imported is never imported again, so its to-do is never changed or brought back.
+
+- **Opt-in per tracker,** for all four types. The tracker's dialog has **Import to-dos**, off at first, and **Start in**, the folder its to-dos start in. Left empty, they start where other to-dos do: Settings → To-dos → Start in. A folder that's gone by the time a ticket is imported is left out, so the to-do starts there too.
+- **What's imported:** the tickets assigned to the tracker's signed-in user that aren't done or closed, the 100 most recently updated. A Jira or Linear tracker's key prefixes limit it to those projects or teams.
+  - **Jira:** `assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`, with `AND project in ("ABC", "OPS")` for its prefixes. Cloud's search is `POST /rest/api/3/search/jql`; Data Center's, `POST /rest/api/2/search`.
+  - **Linear:** `viewer { assignedIssues(first: 100, orderBy: updatedAt, filter: …) }`, filtered to states whose type isn't `completed`, `canceled` or `duplicate`, and to its prefixes' teams.
+  - **GitHub:** `gh api -X GET issues -f filter=assigned -f state=open -f sort=updated`: the open issues assigned to you in every repository you can see. Pull requests are left out.
+  - **Zendesk:** `GET /api/v2/search.json?query=type:ticket assignee:me status<solved`, newest updated first.
+- **When:** as the server starts, then every few minutes: 5 unless Settings → Tickets says otherwise, from 1 to 1440. **Import now** in Settings → Tickets imports at once, and so does saving a tracker with Import on.
+- **The first import** brings in every open ticket assigned to you, up to 100 per tracker. Later ones bring in only the tickets it hasn't seen.
+- **Each new ticket** is read with its description, as pasting its key into **+ To-do** does: the ticket's title, its description as the notes, the ticket in its Tickets, and the tracker's Start in as its folder. They're added oldest first, so the newest is last, as to-dos are shown.
+- **Never twice.** Each tracker's imported tickets are kept in `~/.tabherd/imported.json`. A to-do that's edited, started, finished or deleted isn't made again or changed. To have one back, paste its key into **+ To-do**. Removing a tracker forgets what it imported; editing it doesn't.
+- **Already a to-do.** A ticket that a to-do already has in its Tickets, imported or not, isn't imported, and counts as seen. A ticket on a running session's card, or in History, is still imported.
+- **Done before it's started:** a to-do whose ticket is then done, closed or given to someone else stays as it is. Its chip shows the ticket's status, and you can delete it.
+- **Limits:** to-dos still stop at 200. An import that reaches that stops, and says so.
+- **What it says:** each importing tracker's row in Settings → Tickets says when it last imported and how many to-dos that added, or what went wrong.
+
 ## Security and privacy
 
 - **Requests go only to configured trackers:** their addresses, `api.atlassian.com` for a scoped Jira token, `api.linear.app`, and GitHub through `gh`. A link found in a session is only read for its key. It's never fetched, so text in a session can't make the server call an address of its choosing.
-- **What leaves the computer:** to read, a ticket's key or number, to the trackers that could hold it. To write, only the text and change shown in the dialog, after you click Complete. Nothing is written to a tracker without that.
+- **What leaves the computer:** to read, a ticket's key or number, to the trackers that could hold it. To write, only the text and change shown in the dialog, after you click Complete. Nothing is written to a tracker without that. Importing only reads: it asks for your assigned tickets, and each new one's description.
+- **An import's folder** is a setting, as To-dos' Start in is, saved with its tracker and checked to be a folder on this computer when it's saved. Nothing a tracker sends chooses a folder.
 - **Secrets:** encrypted at rest as above, never sent to the page, never written to logs or error messages. Settings → Tickets says what each sign-in needs:
   - **Jira:** read access, plus write to comment and move tickets. As token scopes, that's `read:jira-work` and `write:jira-work`.
   - **Linear:** a key with read, or read and write.
@@ -125,7 +147,8 @@ How each writes:
 
 - **Finding tickets:** unit tests for branch names in every form above, links, claims (several per line, a tracker named, `Unclaim:`), case, a key in two trackers, a `123-…` branch outside GitHub, and text that must not match (`UTF-8`, `v1-2`, a claim in the middle of a line).
 - **Encryption:** a round trip; a value encrypted under another key reading as unset; plain values encrypted on first start. On Windows, DPAPI is also tested in CI, on the Windows runner.
-- **Each tracker:** a stand-in server answering as its API's documentation says, as `test/apps.test.js` has for LocalAI. It covers reads, Test, a refused sign-in, a missing ticket, Jira's scoped-token fallback, and the writes, checking exactly what's sent.
+- **Each tracker:** a stand-in server answering as its API's documentation says, as `test/apps.test.js` has for LocalAI. It covers reads, Test, a refused sign-in, a missing ticket, Jira's scoped-token fallback, and the writes, checking exactly what's sent, and the searches for assigned tickets.
+- **Importing:** the first import brings in every ticket listed, and later ones only new ones; a deleted or edited to-do isn't made again; a ticket a to-do has isn't imported; the tracker's folder; a tracker with Import off isn't asked; a failure, and the 200 to-do limit.
 - **The page:** headless Edge for Settings → Tickets, the chips, **+ Ticket**, History and the Complete dialog.
 - **Real accounts:** the owner tries each tracker. Tokens are entered in Settings by the owner, never pasted into a chat or committed.
 
@@ -151,6 +174,11 @@ Each is one pull request:
 3. **The comment's wording** is as above for now.
 4. **Zendesk comments are internal notes** unless *Public reply* is ticked.
 5. **Secrets, sign-ins and addresses** are managed in Settings and encrypted in the JSON.
+6. **Importing to-dos** is opt-in per tracker, for all four types, and takes the tickets assigned to you that aren't done. The first import takes all of them.
+7. **It imports every 5 minutes** unless Settings says otherwise, and with **Import now**.
+8. **An imported ticket is never imported again,** even once its to-do is deleted. Only a to-do that already has the ticket stops it being imported, not a session.
+9. **A to-do whose ticket is done or reassigned** is left as it is.
+10. **Each tracker can have its own Start in** for its to-dos.
 
 ## To check first
 

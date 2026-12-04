@@ -3409,6 +3409,7 @@ function renderServerSettings() {
   const input = $('todo-start');
   if (repoData) input.placeholder = shortPath(repoData.root);
   if (document.activeElement !== input) input.value = shortPath(serverSettings?.todoStartFolder || '');
+  if (document.activeElement !== $('import-minutes')) $('import-minutes').value = serverSettings?.importMinutes || 5;
   renderTerminalChoice();
   renderClaudeAccounts();
 }
@@ -3782,6 +3783,8 @@ let trackerData = null;
 // What each tracker's last Test said, by its ID.
 const trackerTests = new Map();
 let editingTracker = null;
+// Whether Import now is running.
+let importing = false;
 
 const TRACKER_TYPES = { jira: 'Jira', linear: 'Linear', github: 'GitHub Issues', zendesk: 'Zendesk' };
 // What each type needs, and where its token comes from.
@@ -3812,6 +3815,17 @@ async function loadTrackers() {
   }
 }
 
+// How a tracker's last import went, once Import is on.
+function importNote(t) {
+  if (!t.import) return null;
+  if (importing) return el('span', { text: tr('Importing…') });
+  const last = trackerData.imports?.[t.id];
+  if (!last?.at) return el('span', { text: tr('Imports to-dos') });
+  if (last.error) return el('span', { class: 'tracker-error', text: tr('Importing to-dos: {problem}', { problem: tr(last.error) }) });
+  const when = tr('{time} ago', { time: dur(now() - last.at) });
+  return el('span', { text: last.added ? trn(last.added, 'Imported {n} to-do {time}', 'Imported {n} to-dos {time}', { time: when }) : tr('Imports to-dos: nothing new, {time}', { time: when }) });
+}
+
 function renderTrackers() {
   if (!trackerData) return;
   $('tracker-list').replaceChildren(
@@ -3827,13 +3841,16 @@ function renderTrackers() {
       return el(
         'li',
         { class: 'filter-row tracker-row' },
-        el('div', { class: 'filter-row-text' }, el('b', { text: t.name }), el('span', { text: about, title: about }), note),
+        el('div', { class: 'filter-row-text' }, el('b', { text: t.name }), el('span', { text: about, title: about }), note, importNote(t)),
         el('button', { type: 'button', class: 'btn', disabled: Boolean(tested?.pending), onclick: () => testTracker(t.id) }, tr('Test')),
         el('button', { type: 'button', class: 'btn', onclick: () => openTrackerDialog(t) }, tr('Edit')),
         el('button', { type: 'button', class: `btn btn-stop ${armedClass(`tracker:${t.id}`)}`, 'data-armed': `tracker:${t.id}`, onclick: (e) => removeTracker(t, e.currentTarget) }, armedLabel(`tracker:${t.id}`, tr('Remove'))),
       );
     }),
   );
+  $('ticket-import').hidden = !trackerData.trackers.some((t) => t.import);
+  $('import-now').disabled = importing;
+  $('import-now').textContent = importing ? tr('Importing…') : tr('Import now');
   const s = trackerData.secrets;
   const notes = [s.state === 'failed' ? tr("Secrets can't be saved on this computer: {problem}", { problem: tr(s.problem) }) : SECRETS_KEPT[s.protection] || tr('Tokens and trackers are saved encrypted.')];
   if (s.unreadable?.length) notes.push(tr('Some were encrypted by another user or on another computer, so they count as unset here. Enter them again.'));
@@ -3851,6 +3868,25 @@ async function testTracker(id) {
   }
   renderTrackers();
 }
+
+// Imports from every tracker whose Import is on, or from one just saved.
+async function importNow(id) {
+  if (importing) return;
+  importing = true;
+  renderTrackers();
+  try {
+    trackerData = await api('/api/tickets/import', id ? { id } : {});
+    if (trackerData.added) toast(trn(trackerData.added, 'Imported {n} to-do', 'Imported {n} to-dos'));
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    importing = false;
+    renderTrackers();
+  }
+}
+$('import-now').addEventListener('click', () => importNow());
+$('import-minutes').addEventListener('change', (e) => saveServerSetting({ importMinutes: Number(e.currentTarget.value) }));
+$('import-minutes').addEventListener('keydown', noSubmit((input) => input.blur()));
 
 async function removeTracker(t, button) {
   if (!secondClick(`tracker:${t.id}`, button, tr('Remove'))) return;
@@ -3876,6 +3912,10 @@ function openTrackerDialog(t = null) {
   $('tracker-auth').value = t?.auth || 'token';
   $('tracker-token').value = '';
   $('tracker-prefixes').value = (t?.prefixes || []).join(', ');
+  $('tracker-import').checked = Boolean(t?.import);
+  $('tracker-import-folder').value = shortPath(t?.importFolder || '');
+  // Left empty, they start where other to-dos do.
+  $('tracker-import-folder').placeholder = shortPath(serverSettings?.todoStartFolder || repoData?.root || '');
   showTrackerFields();
   $('tracker-dialog').showModal();
   $('tracker-name').focus();
@@ -3893,9 +3933,11 @@ function showTrackerFields() {
   $('tracker-token').placeholder = editingTracker?.tokenSet ? tr('Set. Type a new one to change it') : '';
   $('tracker-prefixes-field').hidden = type === 'github';
   $('tracker-help').textContent = TRACKER_HELP[type];
+  $('tracker-import-folder-field').hidden = !$('tracker-import').checked;
 }
 $('tracker-type').addEventListener('change', showTrackerFields);
 $('tracker-auth').addEventListener('change', showTrackerFields);
+$('tracker-import').addEventListener('change', showTrackerFields);
 $('tracker-add').addEventListener('click', () => openTrackerDialog());
 for (const id of ['tracker-cancel', 'tracker-close']) $(id).addEventListener('click', () => $('tracker-dialog').close());
 
@@ -3910,6 +3952,8 @@ $('tracker-form').addEventListener('submit', async (e) => {
     email: $('tracker-email').value,
     auth: $('tracker-auth').value,
     prefixes: $('tracker-prefixes').value.split(/[\s,]+/).filter(Boolean),
+    import: $('tracker-import').checked,
+    importFolder: $('tracker-import-folder').value,
     // Left empty while editing, the saved token is kept.
     ...(token || !editingTracker ? { token } : {}),
   };
@@ -3918,8 +3962,9 @@ $('tracker-form').addEventListener('submit', async (e) => {
   try {
     trackerData = await api('/api/tickets/trackers/save', { tracker });
     $('tracker-dialog').close();
-    // A new or changed sign-in is tried straight away.
+    // A new or changed sign-in is tried straight away, and so is importing.
     testTracker(trackerData.id);
+    if (tracker.import) importNow(trackerData.id);
   } catch (err) {
     toast(err.message, true);
   } finally {
