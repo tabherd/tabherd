@@ -496,6 +496,13 @@
   "Each ticket assigned to you that isn't done becomes a to-do, once. New ones keep coming in. A to-do you change or delete isn't made again.":
     'Cada ticket asignado a ti que no esté hecho se convierte en una tarea, una sola vez. Los nuevos siguen llegando. Una tarea que cambies o borres no se vuelve a crear.',
   'Its to-dos start in': 'Sus tareas empiezan en',
+  'Import from these statuses': 'Importar desde estos estados',
+  'Asking it for its statuses…': 'Pidiéndole sus estados…',
+  "Tickets in a status you untick aren't imported. Once one moves to a ticked status, it is.":
+    'Los tickets en un estado que desmarques no se importan. Cuando uno pasa a un estado marcado, sí.',
+  'It has no statuses to choose from.': 'No tiene estados entre los que elegir.',
+  "Couldn't list its statuses: {problem}": 'No se pudieron listar sus estados: {problem}',
+  'Save it, then edit it to choose which statuses it imports from.': 'Guárdalo y luego edítalo para elegir desde qué estados importa.',
   'Import every (minutes)': 'Importar cada (minutos)',
   "Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.":
     'Los gestores con Importar activado crean una tarea de cada ticket asignado a ti que no esté hecho, una sola vez. Una tarea que cambies o borres no se vuelve a crear.',

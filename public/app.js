@@ -3783,6 +3783,9 @@ let trackerData = null;
 // What each tracker's last Test said, by its ID.
 const trackerTests = new Map();
 let editingTracker = null;
+// The statuses the tracker being edited could import from, as it listed
+// them, or null until it has.
+let trackerStatuses = null;
 // Whether Import now is running.
 let importing = false;
 
@@ -3916,9 +3919,42 @@ function openTrackerDialog(t = null) {
   $('tracker-import-folder').value = shortPath(t?.importFolder || '');
   // Left empty, they start where other to-dos do.
   $('tracker-import-folder').placeholder = shortPath(serverSettings?.todoStartFolder || repoData?.root || '');
+  trackerStatuses = null;
+  $('tracker-statuses').replaceChildren();
   showTrackerFields();
   $('tracker-dialog').showModal();
   $('tracker-name').focus();
+  if (t && t.type !== 'github') loadTrackerStatuses(t);
+}
+
+// Asks a saved tracker for its statuses and ticks each one it imports from:
+// all of them, unless some were unticked before.
+async function loadTrackerStatuses(t) {
+  $('tracker-statuses-note').textContent = tr('Asking it for its statuses…');
+  try {
+    const r = await api('/api/tickets/trackers/statuses', { id: t.id });
+    if (editingTracker !== t) return;
+    trackerStatuses = r.statuses;
+    filterChecks(
+      $('tracker-statuses'),
+      r.statuses.map((s) => [s.name, s.name]),
+      r.statuses.map((s) => s.name).filter((name) => !t.skipStatuses.includes(name)),
+    );
+    $('tracker-statuses-note').textContent = r.statuses.length ? tr("Tickets in a status you untick aren't imported. Once one moves to a ticked status, it is.") : tr('It has no statuses to choose from.');
+  } catch (err) {
+    if (editingTracker !== t) return;
+    $('tracker-statuses-note').textContent = tr("Couldn't list its statuses: {problem}", { problem: err.message });
+  }
+}
+
+// The statuses to leave out: those unticked, and any left out before that the
+// tracker didn't list this time. Until it's listed them, what was saved.
+function skippedStatuses() {
+  const before = editingTracker?.skipStatuses || [];
+  if (!trackerStatuses) return before;
+  const listed = trackerStatuses.map((s) => s.name);
+  const unticked = [...$('tracker-statuses').querySelectorAll('input:not(:checked)')].map((i) => i.value);
+  return [...unticked, ...before.filter((name) => !listed.includes(name))];
 }
 
 // Only the fields the chosen type uses.
@@ -3934,6 +3970,10 @@ function showTrackerFields() {
   $('tracker-prefixes-field').hidden = type === 'github';
   $('tracker-help').textContent = TRACKER_HELP[type];
   $('tracker-import-folder-field').hidden = !$('tracker-import').checked;
+  // GitHub imports open issues, so there's no status to leave out. A new
+  // tracker lists its statuses once it's saved and signed in.
+  $('tracker-statuses-field').hidden = !$('tracker-import').checked || type === 'github';
+  if (!editingTracker) $('tracker-statuses-note').textContent = tr('Save it, then edit it to choose which statuses it imports from.');
 }
 $('tracker-type').addEventListener('change', showTrackerFields);
 $('tracker-auth').addEventListener('change', showTrackerFields);
@@ -3954,6 +3994,7 @@ $('tracker-form').addEventListener('submit', async (e) => {
     prefixes: $('tracker-prefixes').value.split(/[\s,]+/).filter(Boolean),
     import: $('tracker-import').checked,
     importFolder: $('tracker-import-folder').value,
+    skipStatuses: $('tracker-type').value === 'github' ? [] : skippedStatuses(),
     // Left empty while editing, the saved token is kept.
     ...(token || !editingTracker ? { token } : {}),
   };

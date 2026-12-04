@@ -470,6 +470,7 @@ Tick *Import to-dos* on a tracker in Settings → Tickets, and each ticket assig
 - **When:** as the dashboard starts, then every 5 minutes, or as often as *Import every* says. **Import now** imports at once, and so does saving a tracker with Import on.
 - **Once each:** the first import brings in everything assigned to you; after that, only tickets it hasn't seen. A ticket that's been imported is never imported again, so a to-do you edit, start or delete stays that way. To have one back, paste its key into **+ To-do**. A ticket that a to-do already has isn't imported either.
 - **Done tickets:** a to-do whose ticket is then done or given to someone else stays. Its chip shows the ticket's status.
+- **Which statuses:** with Import on, editing a Jira, Linear or Zendesk tracker lists the statuses it could import from, all ticked. A ticket in one you untick isn't imported. It isn't counted as seen either, so it's imported once it moves to a ticked status. A to-do already imported from a ticket in a status you then untick stays, as one whose ticket is done does; delete it if you don't want it. Linear's are its teams' states by name (its prefixes' teams, or every team's), Jira's the site's statuses, and Zendesk's New, Open, Pending and Hold. GitHub imports open issues only, so it has none to choose.
 
 Each tracker's row says when it last imported and how many to-dos that added, or what went wrong. Importing only reads from the tracker. What each tracker has imported is kept in `~/.tabherd/imported.json`, and removing the tracker forgets it.
 
