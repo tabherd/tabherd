@@ -12,12 +12,12 @@
     "dashboard",
     "agents"
   ],
-  "homepage": "https://github.com/tleeadams/tabherd#readme",
+  "homepage": "https://github.com/tabherd/tabherd#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tleeadams/tabherd.git"
+    "url": "git+https://github.com/tabherd/tabherd.git"
   },
-  "bugs": "https://github.com/tleeadams/tabherd/issues",
+  "bugs": "https://github.com/tabherd/tabherd/issues",
   "main": "server.js",
   "bin": {
     "tabherd": "launcher/npm.js"

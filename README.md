@@ -35,7 +35,7 @@ The header is the window's title bar: drag it to move the window, double-click i
 **Without the app,** the dashboard opens in your browser. With [Homebrew](https://brew.sh):
 
 ```
-brew install tleeadams/tap/tabherd
+brew install tabherd/tap/tabherd
 ```
 
 Then run `tabherd`. `tabherd --install` adds Tabherd to Applications on macOS, or to the applications menu on Linux, and `brew upgrade` keeps it current. It uses Homebrew's Node.
@@ -540,7 +540,7 @@ All of it is read-only, from files the coding agents already write, and from the
 | LocalAI's `/system`, `/api/operations`, `/api/chats` and `/api/agent/jobs` | Its loaded models and which are working, downloads, agent chats and agent jobs. |
 | Each session folder's `.git`: its `HEAD` and `origin` | The branch's tickets, and the GitHub repository a `#12` is in. |
 | The trackers in Settings → Tickets, and `gh api repos/<owner>/<repo>/issues/<n>` | Each linked ticket's title, status and assignee. Only the ticket's key or number is sent. |
-| GitHub's list of Tabherd's releases (`api.github.com/repos/tleeadams/tabherd/releases`) | Whether a newer version is out. Only with [update alerts](#update-alerts) on, or after **Check now**. |
+| GitHub's list of Tabherd's releases (`api.github.com/repos/tabherd/tabherd/releases`) | Whether a newer version is out. Only with [update alerts](#update-alerts) on, or after **Check now**. |
 
 A session file whose process has exited, or whose PID now belongs to another process, is ignored.
 
