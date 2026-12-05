@@ -13,12 +13,17 @@ permissions:
 jobs:
   test:
     # The dashboard runs anywhere Node does, so the tests run on each OS, with
-    # the oldest Node the app supports and the one releases bundle.
+    # the oldest Node the app supports and the one releases bundle. macOS
+    # runners are scarce, and GitHub drops a job that waits too long for one,
+    # so macOS runs only the one releases bundle; Windows and Linux cover 18.
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
         node: [18, 24]
+        exclude:
+          - os: macos-latest
+            node: 18
     runs-on: ${{ matrix.os }}
     # The tests take under a minute. A runner that stops answering otherwise
     # holds the check open for hours.

@@ -62,6 +62,7 @@ Each one is looked up. One that doesn't exist isn't linked. A key without a trac
 
 - **Card:** a row of chips under the folder, beside the pull request links: `ABC-123 · In progress`, with a dot in the status's colour. Hovering shows the title and assignee, and clicking opens the ticket. Then **+ Ticket**.
 - **History:** the same chips on each closed session, as they were when it closed. History's filter finds sessions by ticket key.
+- **To-do order** (built 2026-12-04, from the owner's answers): to-dos are sorted by their tickets' status unless Settings → Appearance says *Oldest first*, kept in the browser. To-dos without a ticket come first, then those whose ticket is in progress, to do, done and closed. Within each group, furthest along first: a Linear ticket by its state's type (started, unstarted, backlog, triage) and its `position` in the team's workflow, other trackers' by their group; then by status name, so the same statuses sit together, then oldest first. A to-do with several tickets goes by its least finished one. The server ranks each to-do (`tickets.rank`), and the page compares the ranks.
 - **To-do cards and dialog:** their chips, and a field to add one. Pasting a ticket's link or key as a new to-do's title fills in the title from the ticket, puts its description in the notes if they're empty, and adds the ticket to the to-do's tickets. Only what looks like one ticket is looked up: a ticket link, `ABC-123` or `owner/repo#12`.
 
 Statuses fall into the dashboard's own groups:
@@ -127,13 +128,14 @@ Each tracker can import to-dos: every ticket assigned to you that isn't done bec
 - **Each new ticket** is read with its description, as pasting its key into **+ To-do** does: the ticket's title, its description as the notes, the ticket in its Tickets, and the tracker's Start in as its folder. They're added oldest first, so the newest is last, as to-dos are shown.
 - **Never twice.** Each tracker's imported tickets are kept in `~/.tabherd/imported.json`. A to-do that's edited, started, finished or deleted isn't made again or changed. To have one back, paste its key into **+ To-do**. Removing a tracker forgets what it imported; editing it doesn't.
 - **Already a to-do.** A ticket that a to-do already has in its Tickets, imported or not, isn't imported, and counts as seen. A ticket on a running session's card, or in History, is still imported.
-- **Done before it's started:** a to-do whose ticket is then done, closed or given to someone else stays as it is. Its chip shows the ticket's status, and you can delete it.
+- **Done before it's started** (revised 2026-12-04): an imported to-do that hasn't been started, whose ticket is then done or closed, is taken off at the next import; it isn't needed once the work's done. A to-do counts as imported when its one ticket is one a tracker imported, as the import gave it. One that's been started, or made by hand, stays, and so does one whose ticket is given to someone else; its chip shows the ticket's status.
 - **Choosing statuses** (added 2026-12-04, at the owner's request: "lists all possible options and allow the user to deselect ones they don't want to import"). With Import on, editing a saved tracker asks it for the statuses an import could bring tickets in from (`POST /api/tickets/trackers/statuses`, `trackers.statuses()`), and shows each with a checkbox, all ticked at first.
   - **Kept as the unticked ones,** in the tracker's `skipStatuses` (status names, at most 200, saved encrypted with the tracker). A status the tracker gains later is therefore imported until it's unticked. A name that's left out but no longer listed is kept.
   - **The search leaves them out,** so an unticked ticket is never listed. Jira adds `AND status not in ("…")`, each name quoted with JQL's escapes. Linear adds `name: { nin: […] }` to its state filter. Zendesk adds `-status:…`, for its own four statuses only.
   - **Never seen, so not lost:** a ticket left out isn't recorded in imported.json, so it's imported once it moves to a ticked status.
-  - **What's listed:** Linear lists the states of its prefixes' teams (or every team), not completed, cancelled or duplicate, by name once each, in Linear's order. Jira lists the site's statuses (`GET …/status`), not in the Done category, by name once each, to do first. Zendesk lists New, Open, Pending and Hold. GitHub imports open issues only, so it has none.
-  - **To-dos already imported** from a ticket whose status is then unticked stay, as with a ticket that's done or reassigned (decision 9). Unticking only changes what's imported from then on. Nothing an import made, or a person wrote, is removed by it.
+  - **What's listed:** Linear lists the states of its prefixes' teams (or every team), not completed, cancelled or duplicate, by name once each, in Linear's order. They're read from `workflowStates` a page of 250 at a time: the owner's workspace has 88 teams and over 1,000 states, and asking for teams with their states in one query is "Query too complex". Jira lists the site's statuses (`GET …/status`), not in the Done category, by name once each, to do first. Zendesk lists New, Open, Pending and Hold. GitHub imports open issues only, so it has none.
+  - **To-dos already imported are hidden** (2026-12-04; the owner had also asked, separately, to exclude statuses by hiding their to-dos rather than deleting them). An imported to-do that hasn't been started, whose ticket is now in an unticked status, is left out of the dashboard. It counts as imported as under *Done before it's started*. Its ticket is still looked up, so it shows again once the ticket moves to a ticked status, or the status is ticked again. Nothing is removed by unticking, and a to-do made by hand, or started, always shows.
+  - **Changing them keeps what's been looked up.** Saving a tracker forgets the tickets it read only when its sign-in changes (address, email, sign-in kind or token), so ticking or unticking a status doesn't make every chip look its ticket up again.
 - **Limits:** to-dos still stop at 200. An import that reaches that stops, and says so.
 - **What it says:** each importing tracker's row in Settings → Tickets says when it last imported and how many to-dos that added, or what went wrong.
 
@@ -183,8 +185,10 @@ Each is one pull request:
 6. **Importing to-dos** is opt-in per tracker, for all four types, and takes the tickets assigned to you that aren't done. The first import takes all of them.
 7. **It imports every 5 minutes** unless Settings says otherwise, and with **Import now**.
 8. **An imported ticket is never imported again,** even once its to-do is deleted. Only a to-do that already has the ticket stops it being imported, not a session.
-9. **A to-do whose ticket is done or reassigned** is left as it is.
+9. **A to-do whose ticket is reassigned** is left as it is. One whose ticket is done is taken off, if it was imported and hasn't been started (revised 2026-12-04).
 10. **Each tracker can have its own Start in** for its to-dos.
+11. **Statuses can be left out per tracker,** unticked from its own list. Their tickets aren't imported, and imported to-dos not yet started whose ticket is in one are hidden until it moves to a ticked status.
+12. **To-dos are sorted by their tickets' status,** furthest along first, those without a ticket on top; Appearance can switch back to oldest first.
 
 ## To check first
 
