@@ -8,6 +8,7 @@ Notable changes in each release. Version numbers follow [Semantic Versioning](ht
 - A tracker can import from only the statuses you choose. With *Import to-dos* on, editing a Jira, Linear or Zendesk tracker lists the statuses it could bring tickets in from, all ticked. Untick one, such as Linear's *Triage*, and its tickets aren't imported until they move to a ticked status. To-dos it imported before, and you haven't started, are hidden until then. GitHub imports open issues only, so it has none to choose.
 - An imported to-do you haven't started is taken off once its ticket is done or closed.
 - To-dos are sorted by their tickets' status: those without a ticket first, then in progress, to do and done, each furthest along first, so *Ready for QA* comes before *In Review* and *Backlog* before *Triage*. Linear tickets follow their team's workflow. Settings → Appearance → *To-do order* switches back to oldest first.
+- Filters have *Manual to-dos*, for to-dos written by hand, with no ticket: they show under a filter that ticks it, whatever tickets the filter picks. *Show to-dos* is for those with tickets, which still go by their tickets' status. Before, a filter that showed to-dos and picked ticket statuses, like *To do* or *In progress*, left out every to-do written by hand. Filters saved before get *Manual to-dos* wherever they showed to-dos, so they show what they did.
 
 ## 0.7.0-beta.1 - 2026-12-04
 

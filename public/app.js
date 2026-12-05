@@ -1928,13 +1928,17 @@ $('group-filter').addEventListener('change', (e) => {
 const filterDef = (id) => (snap?.filters || []).find((f) => f.id === id) || null;
 
 // Whether a card shows under a filter, or under All (null). To-do cards have
-// no status, so they show under the filters that ask for them.
+// no status, so they show under the filters that ask for them: one with
+// tickets under Show to-dos, going by its tickets like any card, and one
+// written by hand under Manual to-dos, whatever tickets the filter picks.
 function matchesFilter(f, x, isTodo) {
   if (!f) return true;
-  if (isTodo ? !f.todos : f.statuses.length && !f.statuses.includes(filterStatus(x))) return false;
+  // Written by hand means saved with no ticket, not one still being looked up.
+  const manual = isTodo && !x.ticketRefs?.length;
+  if (isTodo ? !(manual ? f.manualTodos : f.todos) : f.statuses.length && !f.statuses.includes(filterStatus(x))) return false;
   if (f.apps.length && !f.apps.includes(x.app || 'claude')) return false;
   if (f.groups.length && !f.groups.includes(x.group || 'none')) return false;
-  if (f.tickets.length && !f.tickets.includes(ticketStatus(x))) return false;
+  if (f.tickets.length && !manual && !f.tickets.includes(ticketStatus(x))) return false;
   if (f.text) {
     const words = [x.name, x.title, x.cwd, x.where].filter(Boolean).join(' ').toLowerCase();
     if (!f.text.toLowerCase().split(' ').every((w) => words.includes(w))) return false;
@@ -1953,7 +1957,8 @@ function describeFilter(f) {
     f.groups.length ? tr('in {groups}', { groups: or(f.groups, (g) => (g === 'none' ? tr('no group') : groupDef(g)?.name)) }) : null,
     f.tickets.length ? tr('ticket: {statuses}', { statuses: or(f.tickets, (s) => FILTER_TICKETS[s]) }) : null,
     f.text ? `“${f.text}”` : null,
-    f.todos ? tr('and to-dos') : null,
+    // Both kinds of to-do are all of them.
+    f.todos && f.manualTodos ? tr('and to-dos') : f.todos ? tr('and to-dos with tickets') : f.manualTodos ? tr('and manual to-dos') : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -2083,6 +2088,7 @@ function filterFromForm() {
     tickets: ticked('filter-tickets'),
     text: $('filter-text').value.replace(/\s+/g, ' ').trim(),
     todos: $('filter-todos').checked,
+    manualTodos: $('filter-manual-todos').checked,
   };
 }
 
@@ -2114,6 +2120,7 @@ function editFilter(f) {
   filterChecks($('filter-tickets'), Object.entries(FILTER_TICKETS), f?.tickets || []);
   $('filter-text').value = f?.text || '';
   $('filter-todos').checked = !!f?.todos;
+  $('filter-manual-todos').checked = !!f?.manualTodos;
   showFilterCount();
   $('filter-dialog').showModal();
   $('filter-name').focus();

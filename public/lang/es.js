@@ -91,6 +91,8 @@
   'in {groups}': 'en {groups}',
   'no group': 'sin grupo',
   'and to-dos': 'y tareas',
+  'and to-dos with tickets': 'y tareas con tickets',
+  'and manual to-dos': 'y tareas manuales',
   'New filter, or change the filters': 'Nuevo filtro, o cambiar los filtros',
   'Filter options': 'Opciones de filtro',
   'New filter (up to {n})': 'Nuevo filtro (hasta {n})',
@@ -108,8 +110,11 @@
   'Name or folder has': 'El nombre o la carpeta contiene',
   'Any words': 'Cualquier palabra',
   'Show to-dos': 'Mostrar tareas',
-  'To-dos have no status, so they show if their app, group, tickets and words match.':
-    'Las tareas no tienen estado, así que se muestran si coinciden su app, su grupo, sus tickets y sus palabras.',
+  'To-dos with tickets. They have no status, so they show if their app, group, words and tickets match.':
+    'Tareas con tickets. No tienen estado, así que se muestran si coinciden su app, su grupo, sus palabras y sus tickets.',
+  'Manual to-dos': 'Tareas manuales',
+  'To-dos written by hand, with no ticket. They show if their app, group and words match, whatever tickets the filter picks.':
+    'Tareas escritas a mano, sin ticket. Se muestran si coinciden su app, su grupo y sus palabras, sean cuales sean los tickets que elija el filtro.',
   'Ticket done': 'Ticket hecho',
   'To do': 'Por hacer',
   'In progress': 'En curso',
