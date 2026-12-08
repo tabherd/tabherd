@@ -9,6 +9,7 @@ Notable changes in each release. Version numbers follow [Semantic Versioning](ht
 - An imported to-do you haven't started is taken off once its ticket is done or closed.
 - To-dos are sorted by their tickets' status: those without a ticket first, then in progress, to do and done, each furthest along first, so *Ready for QA* comes before *In Review* and *Backlog* before *Triage*. Linear tickets follow their team's workflow. Settings → Appearance → *To-do order* switches back to oldest first.
 - Filters have *Manual to-dos*, for to-dos written by hand, with no ticket: they show under a filter that ticks it, whatever tickets the filter picks. *Show to-dos* is for those with tickets, which still go by their tickets' status. Before, a filter that showed to-dos and picked ticket statuses, like *To do* or *In progress*, left out every to-do written by hand. Filters saved before get *Manual to-dos* wherever they showed to-dos, so they show what they did.
+- Groups can go by ticket: in Settings → Groups, a group can list a tracker, key prefixes such as `OPS`, or GitHub repositories, and a session or to-do linked to one of their tickets is in that group, whatever its folder. A tracker's imported to-dos can so land in a group of their own. A group button says which ticket put the card there.
 
 ## 0.7.0-beta.1 - 2026-12-04
 

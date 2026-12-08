@@ -122,11 +122,25 @@ function currentSnapshot() {
         todos.observe(snap.agents, snap.now);
         snap.todos = todos.pending(snap.now);
         snap.todoStartsIn = todoStartsIn();
+        // Each session's and to-do's tickets, before their groups, which can
+        // go by them, and before the history takes the sessions that closed.
+        tickets.observe(snap.agents, snap.now);
+        for (const t of snap.todos) {
+          t.tickets = tickets.forTodo(t, snap.now);
+          // Where it goes when to-dos are sorted by ticket status.
+          t.ticketRank = tickets.rank(t.tickets);
+        }
+        // Imported ones not yet started whose ticket is in a status their
+        // tracker no longer imports from. Their tickets are still looked up,
+        // above, so they show once it moves to one it does.
+        snap.todos = snap.todos.filter((t) => !ticketImport.hidden(t, t.tickets));
+        // Whether there are trackers, so cards offer + Ticket.
+        snap.trackerCount = (settings.get().trackers || []).length;
         // Each card's group, worked out here so every browser agrees. A to-do
         // with no folder is in the group of the folder it will start in.
         snap.groups = groups.list();
         for (const a of snap.agents) Object.assign(a, groups.groupOf(a));
-        for (const t of snap.todos) Object.assign(t, groups.groupOf({ id: t.id, cwd: t.cwd || snap.todoStartsIn }));
+        for (const t of snap.todos) Object.assign(t, groups.groupOf({ id: t.id, cwd: t.cwd || snap.todoStartsIn, tickets: t.tickets }));
         // The filter tabs after All, the same in every browser.
         snap.filters = filters.list();
         // Whether this computer has a terminal the dashboard can drive, for
@@ -144,20 +158,6 @@ function currentSnapshot() {
         snap.newSessionApp = newSessionApp();
         // The Claude Code folders watched, for the account filter and tags.
         snap.claudeAccounts = claudeDirs.list().map((dir) => ({ dir, label: claudeDirs.label(dir) }));
-        // Each session's and to-do's tickets, before the history takes the
-        // sessions that closed.
-        tickets.observe(snap.agents, snap.now);
-        for (const t of snap.todos) {
-          t.tickets = tickets.forTodo(t, snap.now);
-          // Where it goes when to-dos are sorted by ticket status.
-          t.ticketRank = tickets.rank(t.tickets);
-        }
-        // Imported ones not yet started whose ticket is in a status their
-        // tracker no longer imports from. Their tickets are still looked up,
-        // above, so they show once it moves to one it does.
-        snap.todos = snap.todos.filter((t) => !ticketImport.hidden(t, t.tickets));
-        // Whether there are trackers, so cards offer + Ticket.
-        snap.trackerCount = (settings.get().trackers || []).length;
         history.observe(snap.agents, snap.now);
         // Sessions marked complete, which a session asked more once resumed
         // no longer is.
@@ -273,10 +273,13 @@ async function trackerAction(res, name, body) {
   if (!saved.ok) return send(res, 500, saved);
   // What was read with its old sign-in, or from it, goes; changing only what
   // it imports or hides keeps it. What a removed tracker imported is
-  // forgotten too.
+  // forgotten too, and it leaves the groups that listed it.
   const signIn = (t) => JSON.stringify([t.url, t.email, t.auth, t.token]);
   if (name === 'remove' || !before || signIn(before) !== signIn(result.tracker)) tickets.forget(name === 'save' ? result.tracker.id : body.id);
-  if (name === 'remove') ticketImport.forget(body.id);
+  if (name === 'remove') {
+    ticketImport.forget(body.id);
+    groups.dropTracker(body.id);
+  }
   cached = null;
   return send(res, 200, { ...trackersForPage(), id: result.tracker?.id });
 }

@@ -424,8 +424,12 @@ async function catchUp(a, button) {
 // ---- groups ------------------------------------------------------------------
 
 // The server says which group each session and to-do is in, and whether it
-// was put there by hand (`placed`) or is there by its folder.
+// was put there by hand (`placed`), by a ticket (`byTicket`, its key) or by
+// its folder.
 const groupDef = (id) => (id && (snap?.groups || []).find((g) => g.id === id)) || null;
+
+// Whether any group goes by tickets, so following its folder again says so.
+const groupsByTicket = () => (snap?.groups || []).some((g) => g.trackers?.length || g.prefixes?.length);
 
 // The group button on a card. Without a group it reads "No group" and only
 // shows while the card is pointed at or focused.
@@ -434,7 +438,9 @@ function groupChip(x, cwd) {
   const title = g
     ? x.placed
       ? tr('In {group}, put there by hand. Click to change.', { group: g.name })
-      : tr('In {group}, by its folder. Click to change.', { group: g.name })
+      : x.byTicket
+        ? tr('In {group}, by its ticket {key}. Click to change.', { group: g.name, key: x.byTicket })
+        : tr('In {group}, by its folder. Click to change.', { group: g.name })
     : x.placed
       ? tr('In no group, put there by hand. Click to choose one.')
       : tr('In no group. Click to choose one.');
@@ -462,7 +468,8 @@ async function placeIn(x, group) {
   try {
     await api('/api/groups/place', { id: x.id, group });
     const g = groupDef(group);
-    toast(group === 'auto' ? tr('Following its folder again') : g ? tr('Moved to {group}', { group: g.name }) : tr('Moved out of its group'));
+    const following = groupsByTicket() ? tr('Following its tickets and folder again') : tr('Following its folder again');
+    toast(group === 'auto' ? following : g ? tr('Moved to {group}', { group: g.name }) : tr('Moved out of its group'));
   } catch (err) {
     toast(err.message, true);
   }
@@ -493,12 +500,14 @@ function openGroupMenu(x, cwd, button) {
   const name = el('input', { type: 'text', value: baseName(cwd), maxlength: '40', 'aria-label': tr('New group name'), autocomplete: 'off', spellcheck: 'false' });
   const create = async (e) => {
     e.preventDefault();
-    const g = { id: crypto.randomUUID(), name: name.value.trim(), color: freeColor(groups), folders: [cwd] };
+    const g = { id: crypto.randomUUID(), name: name.value.trim(), color: freeColor(groups), folders: [cwd], trackers: [], prefixes: [] };
     if (!g.name) return name.focus();
     try {
       await api('/api/groups', { groups: [...groups, g] });
       // Moved by hand before, it now follows its folder into the new group.
-      if (x.placed) await api('/api/groups/place', { id: x.id, group: 'auto' });
+      // In a group by its ticket, which its folder wouldn't change, it's put
+      // in the new one by hand.
+      if (x.placed || x.byTicket) await api('/api/groups/place', { id: x.id, group: x.byTicket ? g.id : 'auto' });
       close();
       toast(tr('Made {group} for {folder}', { group: g.name, folder: shortPath(cwd) }));
     } catch (err) {
@@ -509,7 +518,11 @@ function openGroupMenu(x, cwd, button) {
   const items = [
     ...groups.map((g) => item([el('span', { class: `dot g-${g.color}` }), g.name], x.group === g.id, choose(g.id))),
     item([el('span', { class: 'dot none' }), tr('No group')], !x.group, choose(null)),
-    x.placed ? item(tr('Follow its folder again'), null, choose('auto'), { title: tr('Go back to the group its folder is in') }) : null,
+    x.placed
+      ? groupsByTicket()
+        ? item(tr('Follow its tickets and folder again'), null, choose('auto'), { title: tr('Go back to the group its tickets or folder put it in') })
+        : item(tr('Follow its folder again'), null, choose('auto'), { title: tr('Go back to the group its folder is in') })
+      : null,
     el('hr'),
     cwd
       ? el(
@@ -3688,6 +3701,36 @@ function addGroupFolder(g, input) {
   changeGroup(g, { folders: [...g.folders, folder] }, `add:${g.id}`);
 }
 
+// A tracker's name adds every ticket in it. Anything else is key prefixes or
+// repositories, such as OPS or owner/repo, which the server checks.
+function addGroupTickets(g, input) {
+  const text = input.value.trim();
+  if (!text) return;
+  const t = trackerData?.trackers.find((x) => x.name.toLowerCase() === text.toLowerCase());
+  if (t) changeGroup(g, { trackers: [...g.trackers, t.id] }, `ticket:${g.id}`);
+  else changeGroup(g, { prefixes: [...g.prefixes, ...text.split(/[\s,]+/)] }, `ticket:${g.id}`);
+}
+
+// What a group's ticket rules show as: OPS-…, owner/repo#…, or every ticket
+// in a tracker.
+function groupTicketRules(g) {
+  const trackerName = (id) => trackerData?.trackers.find((t) => t.id === id)?.name;
+  return [
+    ...g.prefixes.map((p) => [p.includes('/') ? `${p}#…` : `${p}-…`, { prefixes: g.prefixes.filter((x) => x !== p) }]),
+    ...g.trackers.map((id) => [
+      !trackerData ? '…' : trackerName(id) ? tr('Every ticket in {tracker}', { tracker: trackerName(id) }) : tr('A tracker that was removed'),
+      { trackers: g.trackers.filter((x) => x !== id) },
+    ]),
+  ];
+}
+
+// The trackers and their key prefixes, as suggestions for a group's tickets.
+function renderTicketSuggestions() {
+  const list = trackerData?.trackers || [];
+  const values = [...new Set([...list.map((t) => t.name), ...list.flatMap((t) => t.prefixes)])];
+  $('group-tickets').replaceChildren(...values.map((value) => el('option', { value })));
+}
+
 // Asks for a second click, like a to-do's Delete.
 function deleteGroup(g, button) {
   if (!button.classList.contains('btn-danger')) {
@@ -3703,6 +3746,9 @@ function deleteGroup(g, button) {
 }
 
 function groupRow(g) {
+  const ticketRules = groupTicketRules(g);
+  // Tickets can be added once there's a tracker to look them up in.
+  const byTickets = Boolean(snap?.trackerCount);
   return el(
     'div',
     { class: `group-row g-${g.color}` },
@@ -3745,24 +3791,24 @@ function groupRow(g) {
         }),
       ),
     ),
-    g.folders.length
+    // Its folders, then the tickets that put a session in it.
+    g.folders.length || ticketRules.length
       ? el(
           'ul',
           { class: 'excluded group-folders' },
-          g.folders.map((f) =>
+          [...g.folders.map((f) => [shortPath(f), { folders: g.folders.filter((x) => x !== f) }, f]), ...ticketRules].map(([label, without, full]) =>
             el(
               'li',
               {},
-              el('span', { class: 'excluded-path', text: shortPath(f), title: f }),
-              el(
-                'button',
-                { type: 'button', class: 'icon-btn', title: tr('Remove'), 'aria-label': tr('Remove {folder}', { folder: shortPath(f) }), onclick: () => changeGroup(g, { folders: g.folders.filter((x) => x !== f) }) },
-                '✕',
-              ),
+              el('span', { class: 'excluded-path', text: label, title: full || label }),
+              el('button', { type: 'button', class: 'icon-btn', title: tr('Remove'), 'aria-label': tr('Remove {folder}', { folder: label }), onclick: () => changeGroup(g, without) }, '✕'),
             ),
           ),
         )
-      : el('p', { class: 'settings-help', text: tr('No folders yet, so only sessions moved here by hand are in it.') }),
+      : el('p', {
+          class: 'settings-help',
+          text: byTickets ? tr('No folders or tickets yet, so only sessions moved here by hand are in it.') : tr('No folders yet, so only sessions moved here by hand are in it.'),
+        }),
     el(
       'div',
       { class: 'group-add-folder' },
@@ -3778,6 +3824,23 @@ function groupRow(g) {
       }),
       el('button', { type: 'button', class: 'btn', onclick: (e) => addGroupFolder(g, e.currentTarget.previousElementSibling) }, tr('Add')),
     ),
+    byTickets
+      ? el(
+          'div',
+          { class: 'group-add-folder' },
+          el('input', {
+            type: 'text',
+            list: 'group-tickets',
+            placeholder: tr('Add tickets: a key prefix such as OPS, owner/repo, or pick a tracker'),
+            'aria-label': tr('Add tickets to {group}', { group: g.name }),
+            autocomplete: 'off',
+            spellcheck: 'false',
+            'data-focus': `ticket:${g.id}`,
+            onkeydown: noSubmit((input) => addGroupTickets(g, input)),
+          }),
+          el('button', { type: 'button', class: 'btn', onclick: (e) => addGroupTickets(g, e.currentTarget.previousElementSibling) }, tr('Add')),
+        )
+      : null,
   );
 }
 
@@ -3800,7 +3863,7 @@ function renderFolderSuggestions() {
 
 $('group-add').addEventListener('click', () => {
   const groups = editedGroups();
-  const g = { id: crypto.randomUUID(), name: tr('Group {n}', { n: groups.length + 1 }), color: freeColor(groups), folders: [] };
+  const g = { id: crypto.randomUUID(), name: tr('Group {n}', { n: groups.length + 1 }), color: freeColor(groups), folders: [], trackers: [], prefixes: [] };
   saveGroups([...groups, g], `name:${g.id}`);
   $('group-editor').querySelector(`[data-focus="name:${g.id}"]`)?.select();
 });
@@ -3855,6 +3918,7 @@ $('settings-nav').addEventListener('keydown', (e) => {
 // The ticket trackers, without their tokens, and how secrets are kept on this
 // computer. Loaded each time Settings opens.
 let trackerData = null;
+let trackersNamed = null;
 // What each tracker's last Test said, by its ID.
 const trackerTests = new Map();
 let editingTracker = null;
@@ -3929,6 +3993,14 @@ function renderTrackers() {
   $('ticket-import').hidden = !trackerData.trackers.some((t) => t.import);
   $('import-now').disabled = importing;
   $('import-now').textContent = importing ? tr('Importing…') : tr('Import now');
+  // Groups name their trackers and suggest them, so they're redrawn when the
+  // trackers change, and not as each is tested.
+  const named = JSON.stringify(trackerData.trackers.map((t) => [t.id, t.name, t.prefixes]));
+  if (named !== trackersNamed) {
+    trackersNamed = named;
+    renderGroupEditor();
+    renderTicketSuggestions();
+  }
   const s = trackerData.secrets;
   const notes = [s.state === 'failed' ? tr("Secrets can't be saved on this computer: {problem}", { problem: tr(s.problem) }) : SECRETS_KEPT[s.protection] || tr('Tokens and trackers are saved encrypted.')];
   if (s.unreadable?.length) notes.push(tr('Some were encrypted by another user or on another computer, so they count as unset here. Enter them again.'));
@@ -3971,6 +4043,8 @@ async function removeTracker(t, button) {
   try {
     trackerData = await api('/api/tickets/trackers/remove', { id: t.id });
     trackerTests.delete(t.id);
+    // The server took it out of the groups that listed it.
+    groupsDraft = editedGroups().map((g) => ({ ...g, trackers: g.trackers.filter((id) => id !== t.id) }));
     renderTrackers();
   } catch (err) {
     toast(err.message, true);

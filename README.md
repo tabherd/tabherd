@@ -318,11 +318,12 @@ A chat, agent job or download that fails keeps its card, as needing you, until y
 Groups gather sessions by project, client or anything else, each with a name and a colour. Make them in Settings → **Groups**, or from a card: its group button, which reads *No group* while the card is pointed at, has **New group for** the card's folder.
 
 - **By folder.** A group has folders, and a session or to-do in one of them, or in a folder inside it, is in that group. If several groups' folders hold it, the nearest folder wins. New sessions there join with nothing to do. A to-do without a folder goes by the folder it will start in.
-- **By hand.** The group button on a card moves that session or to-do to another group, or to none. It stays there, kept by its session ID so it's still there when resumed, until **Follow its folder again**. A to-do moved by hand passes its group on to the session it starts.
+- **By ticket.** Once there's a tracker in Settings → [Tickets](#tickets), a group can list tickets too: every ticket in a tracker, those with a key prefix such as `OPS`, or a GitHub repository's, as `owner/repo`. A session or to-do linked to one of them is in that group, whatever its folder, as soon as the ticket's been looked up. If its tickets match more than one group, its first ticket that matches decides, with a prefix or repository ahead of a whole tracker. Removing a tracker takes it out of the groups.
+- **By hand.** The group button on a card moves that session or to-do to another group, or to none. It stays there, kept by its session ID so it's still there when resumed, until **Follow its folder again** (*Follow its tickets and folder again* once groups list tickets). A to-do moved by hand passes its group on to the session it starts.
 - **On the card.** The group's colour runs along the top of the card, and its name is on the button. The left edge still shows the status. History shows each session's group, and the repo menu marks a group's folders with a dot in its colour.
 - **Sections.** Settings → Groups → **Sections by group** puts each group's cards under its name, in the order the groups are listed, with the sessions in no group last. Clicking a section's name closes it, hiding its cards, and clicking again opens it. A closed section still shows how many cards it has, and how many of its sessions need you. The browser remembers which are closed.
 
-The colours are a set of eight, each tuned for light and dark and kept apart from the status colours. In Settings, a group's folder box suggests the folders and repos from the repo menu, and takes any full path, with `~` for your home folder. Groups are saved in `~/.tabherd/groups.json`, for every browser.
+The colours are a set of eight, each tuned for light and dark and kept apart from the status colours. In Settings, a group's folder box suggests the folders and repos from the repo menu, and takes any full path, with `~` for your home folder. Its tickets box suggests your trackers and their key prefixes, and takes several prefixes at once, as `OPS, INFRA`. Groups are saved in `~/.tabherd/groups.json`, for every browser.
 
 ## To-dos
 
@@ -362,7 +363,7 @@ The gear button in the header opens Settings, one section at a time, picked from
 
 **Filters**: the tabs after All, in their order, each with what it shows, to move, change or delete; **Add filter**; and **Restore the usual filters**. See [What it shows](#what-it-shows).
 
-**Groups**: each group's name, colour and folders, and *Sections by group*. See [Groups](#groups).
+**Groups**: each group's name, colour, folders and tickets, and *Sections by group*. See [Groups](#groups).
 
 **Other apps**: ComfyUI's, LocalAI's, Ollama's, LM Studio's and llama.cpp's addresses, and LocalAI's API key and LM Studio's token. The key and token are kept encrypted (see [Secrets](#secrets)) and never sent back to the page. See [ComfyUI and LocalAI](#comfyui-and-localai).
 
@@ -462,6 +463,8 @@ A ticket's status is read again every five minutes while its card is shown, and 
 
 The **Ticket done** filter tab shows the sessions whose tickets are all done or cancelled, still open. Any filter can pick by tickets too; see [What it shows](#what-it-shows).
 
+A [group](#groups) can list a tracker, key prefixes or GitHub repositories, so every session linked to one of their tickets lands in that group, whatever folder it runs in.
+
 **Complete** on a card with tickets opens a dialog in place of its second click, to update them before the session closes. Nothing is posted unless it's ticked, and your ticks are remembered for each tracker, in this browser. For each ticket:
 
 - **Comment** posts a comment. It's filled in with the session that did the work, its recap or last reply, and its pull requests, and can be changed first. Jira gets it as a document, with its links as links. A Zendesk comment is an internal note unless *Public reply* is ticked, as a public reply emails the requester.
@@ -484,6 +487,7 @@ Tick *Import to-dos* on a tracker in Settings → Tickets, and each ticket assig
 - **Once each:** the first import brings in everything assigned to you; after that, only tickets it hasn't seen. A ticket that's been imported is never imported again, so a to-do you edit, start or delete stays that way. To have one back, paste its key into **+ To-do**. A ticket that a to-do already has isn't imported either.
 - **Done tickets:** an imported to-do you haven't started is taken off once its ticket is done or closed. One you've started, or made yourself, stays, and so does one whose ticket is given to someone else; its chip shows the ticket's status.
 - **Which statuses:** with Import on, editing a Jira, Linear or Zendesk tracker lists the statuses it could import from, all ticked. A ticket in one you untick isn't imported. It isn't counted as seen either, so it's imported once it moves to a ticked status. A to-do it imported before, from a ticket that's now in an unticked status, and that you haven't started, is hidden until the ticket moves to a ticked status, or you tick that status again. Linear's are its teams' states by name (its prefixes' teams, or every team's), Jira's the site's statuses, and Zendesk's New, Open, Pending and Hold. GitHub imports open issues only, so it has none to choose.
+- **A group of their own:** list the tracker, or its key prefixes, under a group in Settings → Groups, and its imported to-dos are in that group, and so are the sessions they start. See [Groups](#groups).
 
 Each tracker's row says when it last imported and how many to-dos that added, or what went wrong. Importing only reads from the tracker. What each tracker has imported is kept in `~/.tabherd/imported.json`, and removing the tracker forgets it.
 
