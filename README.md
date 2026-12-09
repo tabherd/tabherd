@@ -605,7 +605,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ```
 npm run setup      # once after cloning: turn on the git hooks for the branch rules
-npm test           # the tests, with Node's built-in test runner
+npm test           # the tests, with Node's built-in test runner, in a temporary folder removed after
 npm run build      # build the release zip for this platform into dist/
 npm run check-terminals   # check driving each terminal here, with a stand-in session
 npm run check-macos-window   # on a Mac, check the dashboard's window, with a stand-in page
