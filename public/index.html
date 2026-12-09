@@ -202,7 +202,14 @@
                 <span class="badge s-idle"><span class="dot"></span>Idle</span>
                 <span class="badge s-shell"><span class="dot"></span>Shell running</span>
               </p>
+              <p class="status-sample" aria-hidden="true">
+                <span class="ticket t-todo"><span><span class="ticket-dot"></span>To do</span></span>
+                <span class="ticket t-progress"><span><span class="ticket-dot"></span>In progress</span></span>
+                <span class="ticket t-done"><span><span class="ticket-dot"></span>Done</span></span>
+                <span class="ticket t-closed"><span><span class="ticket-dot"></span>Cancelled</span></span>
+              </p>
               <p class="settings-help">Colour-blind shows Working in blue and Needs you in orange, which red-green colour blindness keeps apart, and gives each status a shape of its own: a dot, a triangle, a ring and a square.</p>
+              <p class="settings-help">Tickets' dots get shapes too: a ring for To do, half full for In progress, full for Done, and struck through for Cancelled.</p>
             </fieldset>
             <fieldset>
               <legend>Card size</legend>
@@ -232,9 +239,12 @@
               <legend>To-do order</legend>
               <div class="segmented">
                 <label><input type="radio" name="todo-order" value="status">By ticket status</label>
+                <label><input type="radio" name="todo-order" value="priority">By priority</label>
                 <label><input type="radio" name="todo-order" value="created">Oldest first</label>
               </div>
               <p class="settings-help">By ticket status puts to-dos without a ticket first, then those whose ticket is in progress, to do, then done, each furthest along first.</p>
+              <p class="settings-help">By priority puts Urgent first and to-dos with no priority last, each priority by ticket status. A to-do's priority is the one set on it, or else its ticket's.</p>
+              <p class="settings-help">Urgent to-dos come first in every order.</p>
             </fieldset>
             <fieldset>
               <legend>Top card</legend>
@@ -478,6 +488,16 @@
         <span>Notes</span>
         <textarea id="todo-notes" rows="7" maxlength="20000"></textarea>
       </label>
+      <label class="field">
+        <span>Priority</span>
+        <select id="todo-priority">
+          <option value="" id="todo-priority-default">None</option>
+          <option value="urgent">Urgent</option>
+          <option value="high">High</option>
+          <option value="normal">Normal</option>
+          <option value="low">Low</option>
+        </select>
+      </label>
       <label id="todo-app-field" class="field" hidden>
         <span>Start with</span>
         <select id="todo-app">
@@ -589,6 +609,19 @@
         <span>Its to-dos start in</span>
         <input id="tracker-import-folder" type="text" autocomplete="off" spellcheck="false">
       </label>
+      <div id="tracker-priority-field">
+        <label class="field">
+          <span>Import from this priority up</span>
+          <select id="tracker-min-priority" aria-describedby="tracker-priority-note">
+            <option value="">Any priority, or none</option>
+            <option value="urgent">Urgent only</option>
+            <option value="high">High and up</option>
+            <option value="normal">Normal and up</option>
+            <option value="low">Low and up</option>
+          </select>
+        </label>
+        <p id="tracker-priority-note" class="settings-help">Tickets with a lower priority, or none, aren't imported, and to-dos already imported from one, not yet started, are hidden unless you've set their priority. Once a ticket's priority rises, its to-do comes in or shows again. GitHub issues get theirs from labels such as P1 or priority: high.</p>
+      </div>
       <fieldset id="tracker-statuses-field" class="filter-pick">
         <legend>Import from these statuses</legend>
         <div id="tracker-statuses" class="checks"></div>
@@ -626,6 +659,10 @@
       <fieldset id="filter-tickets-field" class="filter-pick">
         <legend>Ticket</legend>
         <div id="filter-tickets" class="checks"></div>
+      </fieldset>
+      <fieldset class="filter-pick">
+        <legend>Priority</legend>
+        <div id="filter-priorities" class="checks"></div>
       </fieldset>
       <p class="settings-help">Tick none in a row to match any.</p>
       <label class="field">
