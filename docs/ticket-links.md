@@ -74,6 +74,8 @@ Statuses fall into the dashboard's own groups:
 | **GitHub** | | `open` | `closed`, reason `completed` | `closed`, reason `not_planned` |
 | **Zendesk** | `new` | `open`, `pending`, `hold` | `solved`, `closed` | |
 
+**Card groups** can go by ticket (built 2026-12-08). A group in Settings → Groups can list trackers, key prefixes such as `OPS`, and GitHub repositories as `owner/repo`. A session or to-do with a linked ticket from one of them is in that group, ahead of its folder and behind a group set by hand, so a tracker's imported to-dos can have a group of their own. Its first ticket that matches decides, with a prefix or repository ahead of a whole tracker. The group button says which ticket it was, and removing a tracker takes it out of the groups.
+
 **Priorities** (built 2026-12-08, from the owner's answers) go into the dashboard's four, most pressing first, as `priority` on the ticket, with the tracker's own name as `priorityName`:
 
 | | Urgent | High | Normal | Low |
