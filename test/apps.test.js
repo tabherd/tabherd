@@ -159,6 +159,10 @@ test("ComfyUI's loaded models are as big as their files, looked for in their own
     res.end(JSON.stringify(body || {}));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  // CI's Windows runners have taken over 2 seconds to answer from the same
+  // machine, so the lists came back empty; give them 5.
+  const usual = comfy.timeouts.requestMs;
+  comfy.timeouts.requestMs = 5000;
   try {
     const inst = { id: 'inst-1', name: 'Studio', url: `http://127.0.0.1:${server.address().port}` };
     const models = [
@@ -177,6 +181,7 @@ test("ComfyUI's loaded models are as big as their files, looked for in their own
     assert.deepEqual(item.memory, { used: 2.38e10, about: true });
     assert.equal(comfy.modelItems(inst, { jobId: 'j', workflowId: null, models: sized.slice(2) })[0].memory, null);
   } finally {
+    comfy.timeouts.requestMs = usual;
     server.close();
   }
   assert.deepEqual(await comfy.withSizes({ url: 'http://127.0.0.1:9' }, [{ file: 'a.safetensors', type: null }]), [{ file: 'a.safetensors', type: null }], 'none when ComfyUI gives no lists');

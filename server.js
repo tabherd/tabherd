@@ -21,6 +21,8 @@ const copilot = require('./lib/copilot');
 const opencode = require('./lib/opencode');
 const cursor = require('./lib/cursor');
 const antigravity = require('./lib/antigravity');
+const zed = require('./lib/zed');
+const herdbell = require('./lib/herdbell');
 const comfy = require('./lib/comfy');
 const localai = require('./lib/localai');
 const ollama = require('./lib/ollama');
@@ -33,6 +35,7 @@ const statusTimes = require('./lib/status-times');
 const secrets = require('./lib/secrets');
 const trackers = require('./lib/trackers');
 const tickets = require('./lib/tickets');
+const ticketImport = require('./lib/ticket-import');
 const updates = require('./lib/updates');
 
 const PORT = Number(process.env.PORT) || 4317;
@@ -119,11 +122,25 @@ function currentSnapshot() {
         todos.observe(snap.agents, snap.now);
         snap.todos = todos.pending(snap.now);
         snap.todoStartsIn = todoStartsIn();
+        // Each session's and to-do's tickets, before their groups, which can
+        // go by them, and before the history takes the sessions that closed.
+        tickets.observe(snap.agents, snap.now);
+        for (const t of snap.todos) {
+          t.tickets = tickets.forTodo(t, snap.now);
+          // Where it goes when to-dos are sorted by ticket status.
+          t.ticketRank = tickets.rank(t.tickets);
+        }
+        // Imported ones not yet started whose ticket is in a status their
+        // tracker no longer imports from. Their tickets are still looked up,
+        // above, so they show once it moves to one it does.
+        snap.todos = snap.todos.filter((t) => !ticketImport.hidden(t, t.tickets));
+        // Whether there are trackers, so cards offer + Ticket.
+        snap.trackerCount = (settings.get().trackers || []).length;
         // Each card's group, worked out here so every browser agrees. A to-do
         // with no folder is in the group of the folder it will start in.
         snap.groups = groups.list();
         for (const a of snap.agents) Object.assign(a, groups.groupOf(a));
-        for (const t of snap.todos) Object.assign(t, groups.groupOf({ id: t.id, cwd: t.cwd || snap.todoStartsIn }));
+        for (const t of snap.todos) Object.assign(t, groups.groupOf({ id: t.id, cwd: t.cwd || snap.todoStartsIn, tickets: t.tickets }));
         // The filter tabs after All, the same in every browser.
         snap.filters = filters.list();
         // Whether this computer has a terminal the dashboard can drive, for
@@ -141,12 +158,6 @@ function currentSnapshot() {
         snap.newSessionApp = newSessionApp();
         // The Claude Code folders watched, for the account filter and tags.
         snap.claudeAccounts = claudeDirs.list().map((dir) => ({ dir, label: claudeDirs.label(dir) }));
-        // Each session's and to-do's tickets, before the history takes the
-        // sessions that closed.
-        tickets.observe(snap.agents, snap.now);
-        for (const t of snap.todos) t.tickets = tickets.forTodo(t, snap.now);
-        // Whether there are trackers, so cards offer + Ticket.
-        snap.trackerCount = (settings.get().trackers || []).length;
         history.observe(snap.agents, snap.now);
         // Sessions marked complete, which a session asked more once resumed
         // no longer is.
@@ -241,23 +252,34 @@ const trackersForPage = () => ({
   trackers: trackers.forPage(settings.get().trackers),
   // Each tracker's last failed lookup, if it hasn't answered since.
   problems: tickets.problems(),
+  // How each importing tracker's last import went.
+  imports: ticketImport.status(),
   secrets: { ...secrets.status(), unreadable: settings.unreadableKeys() },
 });
 
 async function trackerAction(res, name, body) {
   const list = settings.get().trackers;
   if (name === 'list') return send(res, 200, trackersForPage());
-  if (name === 'test') {
+  if (name === 'test' || name === 'statuses') {
     const t = list.find((x) => x.id === body.id);
     if (!t) return send(res, 404, { ok: false, error: 'That tracker is gone.' });
-    return send(res, 200, await trackers.test(t));
+    // The statuses it could import from, for its dialog's checkboxes.
+    return send(res, 200, await (name === 'test' ? trackers.test(t) : trackers.statuses(t)));
   }
   const result = name === 'save' ? trackers.save(list, body.tracker) : { ok: true, list: trackers.remove(list, body.id) };
   if (!result.ok) return send(res, 400, result);
+  const before = list.find((x) => x.id === (name === 'save' ? result.tracker.id : body.id));
   const saved = settings.update({ trackers: result.list }, { internal: true });
   if (!saved.ok) return send(res, 500, saved);
-  // What was read with its old sign-in, or from it, goes.
-  tickets.forget(name === 'save' ? result.tracker.id : body.id);
+  // What was read with its old sign-in, or from it, goes; changing only what
+  // it imports or hides keeps it. What a removed tracker imported is
+  // forgotten too, and it leaves the groups that listed it.
+  const signIn = (t) => JSON.stringify([t.url, t.email, t.auth, t.token]);
+  if (name === 'remove' || !before || signIn(before) !== signIn(result.tracker)) tickets.forget(name === 'save' ? result.tracker.id : body.id);
+  if (name === 'remove') {
+    ticketImport.forget(body.id);
+    groups.dropTracker(body.id);
+  }
   cached = null;
   return send(res, 200, { ...trackersForPage(), id: result.tracker?.id });
 }
@@ -354,10 +376,26 @@ async function action(res, sessionId, name) {
     const result = name === 'unload' ? await comfy.unload(agent) : await comfy.cancel(agent);
     return send(res, result.ok ? 200 : 500, result);
   }
+  // A bell's thread, or Claude Code or Codex run by a bell: Go to window opens
+  // the link its status file gives, Catch up sends the prompt with its send
+  // command, and Stop cancels its turn with its cancel command. The file is
+  // read again first, and must have that action, with its process running.
+  if (agent.bell) {
+    const result = await herdbell.act(agent, name, { prompt: CATCH_UP_PROMPT });
+    return send(res, result.ok ? 200 : 500, result);
+  }
   // A VS Code Copilot session runs in VS Code's agent host, with every other
   // VS Code session: its window can be brought up, and that's all.
   if (agent.app === 'copilot' && agent.entrypoint === 'vscode' && name !== 'focus' && name !== 'open-folder') {
     return send(res, 400, { ok: false, error: 'Use VS Code for that: this session runs inside it.' });
+  }
+  // Zed's threads, and the Claude Code and Codex sessions its agent runs, are
+  // in Zed, which runs them all: Go to window brings up the window with the
+  // folder in it, through Zed's own command, and that's all.
+  if (agent.app === 'zed' || agent.editor === 'zed') {
+    if (name !== 'focus') return send(res, 400, { ok: false, error: 'Use Zed for that: this session runs inside it.' });
+    const result = await zed.focus(agent);
+    return send(res, result.ok ? 200 : 500, result);
   }
   // A Codex session's window is only known once its tab's title names it.
   if (name === 'focus' && !agent.pid) {
@@ -402,10 +440,10 @@ async function action(res, sessionId, name) {
 
 // The sessions Save and close takes: Claude's, Codex's, OpenCode's,
 // Cursor's and Antigravity's in a terminal. Not background runs, which have no tab, nor
-// sessions in a VS Code panel, which has no shell to close.
+// sessions in a VS Code panel, in Zed or in a bell, which have no shell to close.
 const closable = (a) =>
   (a.app === 'claude' && !a.background && (!a.kind || a.kind === 'interactive') && (!a.entrypoint || a.entrypoint === 'cli')) ||
-  a.app === 'codex' ||
+  (a.app === 'codex' && !a.editor) ||
   a.app === 'opencode' ||
   a.app === 'cursor' ||
   a.app === 'antigravity' ||
@@ -617,6 +655,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const result = settings.update(body);
       if (result.ok) configureApps();
+      if (result.ok && 'importMinutes' in body) ticketImport.schedule();
       // Every dashboard hears the answer to checking for updates, and a yes
       // checks now. Prereleases on or off needs no new check.
       if (result.ok && ('updateCheck' in body || 'updatePrereleases' in body)) {
@@ -627,13 +666,24 @@ const server = http.createServer(async (req, res) => {
       return send(res, result.ok ? 200 : 400, result.ok ? { ...result, settings: forPage(result.settings) } : result);
     }
 
-    // Settings → Tickets: list, save, remove or test a tracker. Even listing
-    // needs the token, as it has the trackers' addresses and emails.
-    const trackerRoute = url.pathname.match(/^\/api\/tickets\/trackers\/(list|save|remove|test)$/);
+    // Settings → Tickets: list, save, remove or test a tracker, or list its
+    // statuses. Even listing needs the token, as it has the trackers'
+    // addresses and emails.
+    const trackerRoute = url.pathname.match(/^\/api\/tickets\/trackers\/(list|save|remove|test|statuses)$/);
     if (trackerRoute) {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
       return await trackerAction(res, trackerRoute[1], await readJson(req));
+    }
+
+    // Import now, from every tracker whose Import is on, or one just saved.
+    // Answers as the tracker list does, with how it went.
+    if (url.pathname === '/api/tickets/import') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+      if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
+      const body = await readJson(req);
+      const added = await ticketImport.run(typeof body?.id === 'string' ? body.id : null);
+      return send(res, 200, { ...trackersForPage(), added });
     }
 
     // A newer Tabherd's notes, and how to update this copy, for the update dialog.
@@ -676,7 +726,14 @@ const server = http.createServer(async (req, res) => {
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
       const past = history.find(resume[1]);
       if (!past) return send(res, 404, { ok: false, error: 'That session is not in the history.' });
+      if (past.app === 'zed') return send(res, 400, { ok: false, error: "Zed's threads are reopened in Zed, from its agent panel's history." });
       if (history.isLive(past.id)) return send(res, 409, { ok: false, error: 'That session is already running.' });
+      // A bell's thread opens again through the link its status file last
+      // gave, which starts the bell's app if it isn't running.
+      if (past.app === herdbell.EDITOR || past.app === 'herdbell') {
+        const result = await herdbell.reopen(past);
+        return send(res, result.ok ? 200 : 400, result);
+      }
       if (!fs.existsSync(past.cwd)) return send(res, 400, { ok: false, error: `Its folder no longer exists: ${past.cwd}` });
       // The ID comes from the history's own records, which only hold session IDs.
       const result = await openTab(past.cwd, sessionCommand(past.app || 'claude', past.id, past.claudeDir));
@@ -860,6 +917,11 @@ async function main() {
     // Only once Settings says yes, and then once a day.
     checkForUpdates().catch(() => {});
     setInterval(() => checkForUpdates().catch(() => {}), 60 * 60 * 1000).unref();
+    // Only trackers whose Import is on are asked.
+    ticketImport.start(() => {
+      cached = null;
+      if (streams.size) pushSnapshot();
+    });
     if (process.argv.includes('--exit-when-idle')) {
       setInterval(() => !streams.size && Date.now() - lastRequestAt > IDLE_EXIT_MS && process.exit(0), 30000).unref();
     }

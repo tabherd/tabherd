@@ -26,6 +26,10 @@
   'An OpenCode session': 'Una sesión de OpenCode',
   'A Cursor CLI session': 'Una sesión de Cursor CLI',
   'An Antigravity CLI session': 'Una sesión de Antigravity CLI',
+  "A thread in Zed's agent panel": 'Un hilo del panel de agente de Zed',
+  "A thread in Herdbell Editor's agent panel": 'Un hilo del panel de agente de Herdbell Editor',
+  'A thread from an app that writes Herdbell status files': 'Un hilo de una aplicación que escribe archivos de estado de Herdbell',
+  'Agent: {agent}': 'Agente: {agent}',
   'A ComfyUI job': 'Un trabajo de ComfyUI',
   'From LocalAI': 'De LocalAI',
   'From Ollama': 'De Ollama',
@@ -87,6 +91,8 @@
   'in {groups}': 'en {groups}',
   'no group': 'sin grupo',
   'and to-dos': 'y tareas',
+  'and to-dos with tickets': 'y tareas con tickets',
+  'and manual to-dos': 'y tareas manuales',
   'New filter, or change the filters': 'Nuevo filtro, o cambiar los filtros',
   'Filter options': 'Opciones de filtro',
   'New filter (up to {n})': 'Nuevo filtro (hasta {n})',
@@ -104,13 +110,19 @@
   'Name or folder has': 'El nombre o la carpeta contiene',
   'Any words': 'Cualquier palabra',
   'Show to-dos': 'Mostrar tareas',
-  'To-dos have no status, so they show if their app, group, tickets and words match.':
-    'Las tareas no tienen estado, así que se muestran si coinciden su app, su grupo, sus tickets y sus palabras.',
+  'To-dos with tickets. They have no status, so they show if their app, group, words and tickets match.':
+    'Tareas con tickets. No tienen estado, así que se muestran si coinciden su app, su grupo, sus palabras y sus tickets.',
+  'Manual to-dos': 'Tareas manuales',
+  'To-dos written by hand, with no ticket. They show if their app, group and words match, whatever tickets the filter picks.':
+    'Tareas escritas a mano, sin ticket. Se muestran si coinciden su app, su grupo y sus palabras, sean cuales sean los tickets que elija el filtro.',
   'Ticket done': 'Ticket hecho',
   'To do': 'Por hacer',
   'In progress': 'En curso',
   'No ticket': 'Sin ticket',
   'ticket: {statuses}': 'ticket: {statuses}',
+  'No priority': 'Sin prioridad',
+  'priority: {priorities}': 'prioridad: {priorities}',
+  Priority: 'Prioridad',
   'Shows {n} card now.': 'Ahora muestra {n} tarjeta.',
   'Shows {n} cards now.': 'Ahora muestra {n} tarjetas.',
   'Move up': 'Subir',
@@ -139,6 +151,7 @@
   'Take this off the dashboard': 'Quitarlo del panel',
   'Stopped {name}': 'Se detuvo {name}',
   'Cancelled {name}': 'Se canceló {name}',
+  "Cancelled {name}'s turn": 'Se canceló el turno de {name}',
   'Unloaded {name}': 'Se liberó {name}',
   '{label}?': '¿{label}?',
   'Git branch': 'Rama de git',
@@ -201,6 +214,8 @@
     'Esto interrumpe su turno actual y cierra OpenCode en su ventana, PID {pid}. Se pierde lo que el turno no haya terminado.',
   "This interrupts its current turn. What the turn hasn't finished is lost. Its window isn't known, so close that yourself.":
     'Esto interrumpe su turno actual. Se pierde lo que el turno no haya terminado. No se sabe cuál es su ventana, así que ciérrala tú.',
+  "This cancels its current turn, through {app}. What the turn hasn't finished is lost.":
+    'Esto cancela su turno actual, a través de {app}. Se pierde lo que el turno no haya terminado.',
   'You can reopen the conversation later with:': 'Puedes volver a abrir la conversación más tarde con:',
   'Stop agent': 'Detener agente',
   'Interrupted {name}. Close its window to end it.': 'Se interrumpió {name}. Cierra su ventana para terminarla.',
@@ -210,15 +225,19 @@
   'In {group}': 'En {group}',
   'In {group}, put there by hand. Click to change.': 'En {group}, puesta a mano. Haz clic para cambiarlo.',
   'In {group}, by its folder. Click to change.': 'En {group}, por su carpeta. Haz clic para cambiarlo.',
+  'In {group}, by its ticket {key}. Click to change.': 'En {group}, por su ticket {key}. Haz clic para cambiarlo.',
   'In no group, put there by hand. Click to choose one.': 'Sin grupo, a mano. Haz clic para elegir uno.',
   'In no group. Click to choose one.': 'Sin grupo. Haz clic para elegir uno.',
   'Following its folder again': 'Vuelve a seguir a su carpeta',
+  'Following its tickets and folder again': 'Vuelve a seguir a sus tickets y su carpeta',
   'Moved to {group}': 'Se movió a {group}',
   'Moved out of its group': 'Se sacó de su grupo',
   'New group name': 'Nombre del nuevo grupo',
   'Made {group} for {folder}': 'Se creó {group} para {folder}',
   'Follow its folder again': 'Volver a seguir a su carpeta',
   'Go back to the group its folder is in': 'Volver al grupo en el que está su carpeta',
+  'Follow its tickets and folder again': 'Volver a seguir a sus tickets y su carpeta',
+  'Go back to the group its tickets or folder put it in': 'Volver al grupo que le dan sus tickets o su carpeta',
   'New group for {folder}': 'Nuevo grupo para {folder}',
   Make: 'Crear',
   'Edit groups…': 'Editar grupos…',
@@ -230,6 +249,11 @@
   'No folders yet, so only sessions moved here by hand are in it.': 'Aún no tiene carpetas, así que solo incluye las sesiones movidas aquí a mano.',
   'Add a folder: a full path, or pick a repo': 'Añade una carpeta: una ruta completa, o elige un repositorio',
   'Add a folder to {group}': 'Añadir una carpeta a {group}',
+  'No folders or tickets yet, so only sessions moved here by hand are in it.': 'Aún no tiene carpetas ni tickets, así que solo incluye las sesiones movidas aquí a mano.',
+  'Every ticket in {tracker}': 'Todos los tickets de {tracker}',
+  'A tracker that was removed': 'Un gestor de tickets que se quitó',
+  'Add tickets: a key prefix such as OPS, owner/repo, or pick a tracker': 'Añade tickets: un prefijo de clave como OPS, propietario/repositorio, o elige un gestor',
+  'Add tickets to {group}': 'Añadir tickets a {group}',
   Add: 'Añadir',
   'Group {n}': 'Grupo {n}',
 
@@ -272,6 +296,22 @@
   Title: 'Título',
   Notes: 'Notas',
   'Start with': 'Iniciar con',
+  Urgent: 'Urgente',
+  High: 'Alta',
+  Normal: 'Normal',
+  Low: 'Baja',
+  'From its ticket, if it has one': 'La de su ticket, si tiene',
+  'Priority: {priority}': 'Prioridad: {priority}',
+  'Priority: {priority}, set by hand': 'Prioridad: {priority}, puesta a mano',
+  'Priority: {priority}, from {ticket}': 'Prioridad: {priority}, de {ticket}',
+  // A ticket that's blocked, waiting on others.
+  Blocked: 'Bloqueado',
+  'Waiting on others': 'Esperando a otros',
+  'Not blocked': 'No bloqueado',
+  'Blocked by {keys}': 'Bloqueado por {keys}',
+  'Blocked by {n} open issue': 'Bloqueado por {n} issue abierto',
+  'Blocked by {n} open issues': 'Bloqueado por {n} issues abiertos',
+  'Blocked: Settings → Tickets ticks {status} as blocked': 'Bloqueado: Ajustes → Tickets marca {status} como bloqueado',
   'Claude accounts': 'Cuentas de Claude',
   'Claude Code keeps each account it signs in to in a folder of its own, chosen with <code>CLAUDE_CONFIG_DIR</code>. Sessions in the default folder get cards. Choose more folders to watch them too.':
     'Claude Code guarda cada cuenta con la que inicia sesión en una carpeta propia, elegida con <code>CLAUDE_CONFIG_DIR</code>. Las sesiones de la carpeta predeterminada tienen tarjeta. Elige más carpetas para seguirlas también.',
@@ -388,6 +428,7 @@
     'Sesiones cerradas en los últimos 30 días. Reanudar abre una pestaña del terminal en la carpeta de la sesión y sigue la conversación.',
   Resume: 'Reanudar',
   'Open a terminal tab in its folder and continue the conversation': 'Abrir una pestaña del terminal en su carpeta y seguir la conversación',
+  'Open it in {app}': 'Abrirlo en {app}',
   'Ran in the background, with claude -p': 'Se ejecutó en segundo plano, con claude -p',
   '{n} closed session': '{n} sesión cerrada',
   '{n} closed sessions': '{n} sesiones cerradas',
@@ -412,6 +453,17 @@
   'Colour-blind': 'Daltonismo',
   'Colour-blind shows Working in blue and Needs you in orange, which red-green colour blindness keeps apart, and gives each status a shape of its own: a dot, a triangle, a ring and a square.':
     'Daltonismo muestra Trabajando en azul y Te necesita en naranja, que el daltonismo rojo-verde distingue bien, y da a cada estado una forma propia: un punto, un triángulo, un anillo y un cuadrado.',
+  "Tickets' dots get shapes too: a ring for To do, half full for In progress, full for Done, and struck through for Cancelled.":
+    'Los puntos de los tickets también tienen forma: un anillo para Por hacer, medio lleno para En curso, lleno para Hecho y tachado para Cancelado.',
+  'To-do order': 'Orden de las tareas',
+  'By ticket status': 'Por estado del ticket',
+  'Oldest first': 'Más antiguas primero',
+  'By ticket status puts to-dos without a ticket first, then those whose ticket is in progress, to do, then done, each furthest along first.':
+    'Por estado del ticket pone primero las tareas sin ticket, luego aquellas cuyo ticket está en curso, por hacer y hecho, cada grupo con las más avanzadas primero.',
+  'By priority': 'Por prioridad',
+  'Urgent to-dos come first in every order.': 'Las tareas urgentes van primero en cualquier orden.',
+  "By priority puts Urgent first and to-dos with no priority last, each priority by ticket status. A to-do's priority is the one set on it, or else its ticket's.":
+    'Por prioridad pone primero las urgentes y al final las tareas sin prioridad, y dentro de cada prioridad, por estado del ticket. La prioridad de una tarea es la que se le puso, o si no, la de su ticket.',
   'Card size': 'Tamaño de las tarjetas',
   'Fit content': 'Ajustar al contenido',
   Default: 'Predeterminado',
@@ -441,8 +493,8 @@
   'The tabs across the top, after All. Each shows the cards that match everything it names. The ⋯ after the tabs makes one, or changes the one shown.':
     'Las pestañas de arriba, después de Todas. Cada una muestra las tarjetas que cumplen todo lo que indica. El ⋯ tras las pestañas crea uno, o cambia el que se muestra.',
   Groups: 'Grupos',
-  'A session is in the group with a folder that holds it, the nearest one if several do. The group button on a card moves it by hand.':
-    'Una sesión está en el grupo que tiene una carpeta que la contiene, la más cercana si hay varias. El botón de grupo de una tarjeta la mueve a mano.',
+  'A session is in the group with a folder that holds it, the nearest one if several do. A group can list tickets too, and a session linked to one is in that group, whatever its folder. The group button on a card moves it by hand.':
+    'Una sesión está en el grupo que tiene una carpeta que la contiene, la más cercana si hay varias. Un grupo también puede tener tickets, y una sesión vinculada a uno está en ese grupo, sea cual sea su carpeta. El botón de grupo de una tarjeta la mueve a mano.',
   'Add group': 'Añadir grupo',
   'Sections by group': 'Secciones por grupo',
   "Each group's cards together under its name, and the rest after them.": 'Las tarjetas de cada grupo juntas bajo su nombre, y el resto después.',
@@ -490,6 +542,45 @@
   '{keys}: not found in your trackers.': '{keys}: no se encontró en tus gestores.',
   '{key} taken off. Link it again with + Ticket.': 'Se quitó {key}. Vincúlalo de nuevo con + Ticket.',
   'Looking up tickets: {problem}': 'Al buscar tickets: {problem}',
+  // Importing to-dos from a tracker.
+  'Import to-dos': 'Importar tareas',
+  "Each ticket assigned to you that isn't done becomes a to-do, once. New ones keep coming in. A to-do you change or delete isn't made again.":
+    'Cada ticket asignado a ti que no esté hecho se convierte en una tarea, una sola vez. Los nuevos siguen llegando. Una tarea que cambies o borres no se vuelve a crear.',
+  'Its to-dos start in': 'Sus tareas empiezan en',
+  'Import from these statuses': 'Importar desde estos estados',
+  'Import from this priority up': 'Importar desde esta prioridad',
+  'Any priority, or none': 'Cualquier prioridad, o ninguna',
+  'Urgent only': 'Solo urgentes',
+  'High and up': 'Alta o más',
+  'Normal and up': 'Normal o más',
+  'Low and up': 'Baja o más',
+  "Tickets with a lower priority, or none, aren't imported, and to-dos already imported from one, not yet started, are hidden unless you've set their priority. Once a ticket's priority rises, its to-do comes in or shows again. GitHub issues get theirs from labels such as P1 or priority: high.":
+    'Los tickets con una prioridad más baja, o sin ella, no se importan, y las tareas ya importadas de uno, sin empezar, se ocultan salvo que les hayas puesto prioridad. Cuando sube la prioridad de un ticket, su tarea llega o vuelve a mostrarse. Los issues de GitHub la toman de etiquetas como P1 o priority: high.',
+  'Asking it for its statuses…': 'Pidiéndole sus estados…',
+  "Tickets in a status you untick aren't imported, and to-dos already imported from one, not yet started, are hidden. Once a ticket moves to a ticked status, its to-do comes in or shows again.":
+    'Los tickets en un estado que desmarques no se importan, y las tareas ya importadas de uno, sin empezar, se ocultan. Cuando un ticket pasa a un estado marcado, su tarea llega o vuelve a mostrarse.',
+  'It has no statuses to choose from.': 'No tiene estados entre los que elegir.',
+  "Couldn't list its statuses: {problem}": 'No se pudieron listar sus estados: {problem}',
+  'Save it, then edit it to choose which statuses it imports from.': 'Guárdalo y luego edítalo para elegir desde qué estados importa.',
+  'Blocked in these statuses': 'Bloqueados en estos estados',
+  'A card whose ticket is in a ticked status says Blocked, as does one whose ticket another unfinished ticket blocks.':
+    'Una tarjeta cuyo ticket está en un estado marcado dice Bloqueado, igual que una cuyo ticket está bloqueado por otro ticket sin terminar.',
+  'Save it, then edit it to choose which statuses its tickets are blocked in.': 'Guárdalo y luego edítalo para elegir en qué estados se bloquean sus tickets.',
+  'Import every (minutes)': 'Importar cada (minutos)',
+  "Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.":
+    'Los gestores con Importar activado crean una tarea de cada ticket asignado a ti que no esté hecho, una sola vez. Una tarea que cambies o borres no se vuelve a crear.',
+  'Import now': 'Importar ahora',
+  'Importing…': 'Importando…',
+  'Imports to-dos': 'Importa tareas',
+  'Importing to-dos: {problem}': 'Al importar tareas: {problem}',
+  'Imports to-dos: nothing new, {time}': 'Importa tareas: nada nuevo, {time}',
+  'Imported {n} to-do {time}': 'Importó {n} tarea {time}',
+  'Imported {n} to-dos {time}': 'Importó {n} tareas {time}',
+  'Imported {n} to-do': 'Se importó {n} tarea',
+  'Imported {n} to-dos': 'Se importaron {n} tareas',
+  "gh couldn't list them.": 'gh no pudo listarlos.',
+  'Give a number of minutes, from 1 to 1440.': 'Indica un número de minutos, de 1 a 1440.',
+  "That isn't a folder on this computer. Give its full path, or leave it empty.": 'Esa no es una carpeta de este ordenador. Indica su ruta completa, o déjalo vacío.',
   // Complete's dialog, for a session with tickets.
   "It closes, once its turn ends if it's working, and History marks it complete. Its tickets can be updated first: nothing is posted to them unless it's ticked.":
     'Se cierra, cuando termine su turno si está trabajando, y el Historial la marca como completada. Antes se pueden actualizar sus tickets: no se publica nada en ellos si no está marcado.',
@@ -662,8 +753,8 @@
   'See the release': 'Ver la versión publicada',
   // ---- tour
   'Welcome to Tabherd': 'Te damos la bienvenida a Tabherd',
-  'Every Claude Code, Codex, Copilot, OpenCode, Cursor and Antigravity session on this computer gets a card here, and a ding when it needs you.':
-    'Cada sesión de Claude Code, Codex, Copilot, OpenCode, Cursor y Antigravity de este ordenador tiene aquí una tarjeta, y un aviso sonoro cuando te necesita.',
+  'Every Claude Code, Codex, Copilot, OpenCode, Cursor, Antigravity and Zed agent session on this computer gets a card here, and a ding when it needs you.':
+    'Cada sesión de Claude Code, Codex, Copilot, OpenCode, Cursor, Antigravity y del agente de Zed de este ordenador tiene aquí una tarjeta, y un aviso sonoro cuando te necesita.',
   'The one running now is on the page.': 'La que está en marcha ya está en la página.',
   'The {n} running now are on the page.': 'Las {n} que están en marcha ya están en la página.',
   'This is a quick look around: nothing on the page changes while it runs, and your sessions carry on as usual.':
@@ -765,5 +856,10 @@
   'All is already there.': 'Todas ya existe.',
   'A group needs a name.': 'Un grupo necesita un nombre.',
   'That group no longer exists.': 'Ese grupo ya no existe.',
+  'Not a tracker.': 'No es un gestor de tickets.',
   'A to-do needs a title.': 'Una tarea necesita un título.',
+  "It's waiting for your approval or answer. Use Go to window and answer it first.":
+    'Está esperando tu aprobación o tu respuesta. Usa Ir a la ventana y responde primero.',
+  "That link isn't a URL, so it wasn't opened.": 'Ese enlace no es una URL, así que no se abrió.',
+  'It has no link to open it again with.': 'No tiene ningún enlace con el que volver a abrirlo.',
 };

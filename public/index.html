@@ -202,7 +202,14 @@
                 <span class="badge s-idle"><span class="dot"></span>Idle</span>
                 <span class="badge s-shell"><span class="dot"></span>Shell running</span>
               </p>
+              <p class="status-sample" aria-hidden="true">
+                <span class="ticket t-todo"><span><span class="ticket-dot"></span>To do</span></span>
+                <span class="ticket t-progress"><span><span class="ticket-dot"></span>In progress</span></span>
+                <span class="ticket t-done"><span><span class="ticket-dot"></span>Done</span></span>
+                <span class="ticket t-closed"><span><span class="ticket-dot"></span>Cancelled</span></span>
+              </p>
               <p class="settings-help">Colour-blind shows Working in blue and Needs you in orange, which red-green colour blindness keeps apart, and gives each status a shape of its own: a dot, a triangle, a ring and a square.</p>
+              <p class="settings-help">Tickets' dots get shapes too: a ring for To do, half full for In progress, full for Done, and struck through for Cancelled.</p>
             </fieldset>
             <fieldset>
               <legend>Card size</legend>
@@ -227,6 +234,17 @@
                 <span class="choice-text"><b>Large</b><span>All cards one size, with room for subagents and PRs.</span></span>
               </label>
               <p class="settings-foot">At Small, Medium or Large, whatever doesn't fit scrolls inside its card.</p>
+            </fieldset>
+            <fieldset>
+              <legend>To-do order</legend>
+              <div class="segmented">
+                <label><input type="radio" name="todo-order" value="status">By ticket status</label>
+                <label><input type="radio" name="todo-order" value="priority">By priority</label>
+                <label><input type="radio" name="todo-order" value="created">Oldest first</label>
+              </div>
+              <p class="settings-help">By ticket status puts to-dos without a ticket first, then those whose ticket is in progress, to do, then done, each furthest along first.</p>
+              <p class="settings-help">By priority puts Urgent first and to-dos with no priority last, each priority by ticket status. A to-do's priority is the one set on it, or else its ticket's.</p>
+              <p class="settings-help">Urgent to-dos come first in every order.</p>
             </fieldset>
             <fieldset>
               <legend>Top card</legend>
@@ -280,10 +298,11 @@
           <section class="settings-section" id="settings-groups" data-title="Groups">
             <fieldset id="groups-setting">
               <legend>Groups</legend>
-              <p class="settings-help">A session is in the group with a folder that holds it, the nearest one if several do. The group button on a card moves it by hand.</p>
+              <p class="settings-help">A session is in the group with a folder that holds it, the nearest one if several do. A group can list tickets too, and a session linked to one is in that group, whatever its folder. The group button on a card moves it by hand.</p>
               <div id="group-editor" class="group-editor"></div>
               <button type="button" id="group-add" class="btn">Add group</button>
               <datalist id="group-folders"></datalist>
+              <datalist id="group-tickets"></datalist>
               <label class="choice">
                 <input type="checkbox" id="group-sections">
                 <span class="choice-text"><b>Sections by group</b><span>Each group's cards together under its name, and the rest after them.</span></span>
@@ -388,6 +407,14 @@
               <div class="filter-list-actions">
                 <button type="button" id="tracker-add" class="btn">Add a tracker</button>
               </div>
+              <div id="ticket-import" hidden>
+                <label class="field">
+                  <span>Import every (minutes)</span>
+                  <input id="import-minutes" type="number" min="1" max="1440" step="1">
+                </label>
+                <p class="settings-help">Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.</p>
+                <button type="button" id="import-now" class="btn">Import now</button>
+              </div>
               <p id="tracker-protection" class="settings-help tracker-protection"></p>
             </fieldset>
           </section>
@@ -461,6 +488,16 @@
       <label class="field">
         <span>Notes</span>
         <textarea id="todo-notes" rows="7" maxlength="20000"></textarea>
+      </label>
+      <label class="field">
+        <span>Priority</span>
+        <select id="todo-priority">
+          <option value="" id="todo-priority-default">None</option>
+          <option value="urgent">Urgent</option>
+          <option value="high">High</option>
+          <option value="normal">Normal</option>
+          <option value="low">Low</option>
+        </select>
       </label>
       <label id="todo-app-field" class="field" hidden>
         <span>Start with</span>
@@ -565,6 +602,37 @@
         <input id="tracker-prefixes" type="text" autocomplete="off" spellcheck="false" placeholder="ABC, OPS">
       </label>
       <p id="tracker-help" class="settings-help tracker-help"></p>
+      <label class="choice">
+        <input type="checkbox" id="tracker-import">
+        <span class="choice-text"><b>Import to-dos</b><span>Each ticket assigned to you that isn't done becomes a to-do, once. New ones keep coming in. A to-do you change or delete isn't made again.</span></span>
+      </label>
+      <label class="field" id="tracker-import-folder-field">
+        <span>Its to-dos start in</span>
+        <input id="tracker-import-folder" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <div id="tracker-priority-field">
+        <label class="field">
+          <span>Import from this priority up</span>
+          <select id="tracker-min-priority" aria-describedby="tracker-priority-note">
+            <option value="">Any priority, or none</option>
+            <option value="urgent">Urgent only</option>
+            <option value="high">High and up</option>
+            <option value="normal">Normal and up</option>
+            <option value="low">Low and up</option>
+          </select>
+        </label>
+        <p id="tracker-priority-note" class="settings-help">Tickets with a lower priority, or none, aren't imported, and to-dos already imported from one, not yet started, are hidden unless you've set their priority. Once a ticket's priority rises, its to-do comes in or shows again. GitHub issues get theirs from labels such as P1 or priority: high.</p>
+      </div>
+      <fieldset id="tracker-statuses-field" class="filter-pick">
+        <legend>Import from these statuses</legend>
+        <div id="tracker-statuses" class="checks"></div>
+        <p id="tracker-statuses-note" class="settings-help"></p>
+      </fieldset>
+      <fieldset id="tracker-blocked-field" class="filter-pick">
+        <legend>Blocked in these statuses</legend>
+        <div id="tracker-blocked" class="checks"></div>
+        <p id="tracker-blocked-note" class="settings-help"></p>
+      </fieldset>
       <div class="confirm-actions">
         <button type="button" id="tracker-cancel" class="btn">Cancel</button>
         <button type="submit" id="tracker-save" class="btn btn-primary">Add tracker</button>
@@ -598,6 +666,14 @@
         <legend>Ticket</legend>
         <div id="filter-tickets" class="checks"></div>
       </fieldset>
+      <fieldset id="filter-blocked-field" class="filter-pick">
+        <legend>Waiting on others</legend>
+        <div id="filter-blocked" class="checks"></div>
+      </fieldset>
+      <fieldset class="filter-pick">
+        <legend>Priority</legend>
+        <div id="filter-priorities" class="checks"></div>
+      </fieldset>
       <p class="settings-help">Tick none in a row to match any.</p>
       <label class="field">
         <span>Name or folder has</span>
@@ -605,7 +681,11 @@
       </label>
       <label class="choice filter-todos">
         <input type="checkbox" id="filter-todos">
-        <span class="choice-text"><b>Show to-dos</b><span>To-dos have no status, so they show if their app, group, tickets and words match.</span></span>
+        <span class="choice-text"><b>Show to-dos</b><span>To-dos with tickets. They have no status, so they show if their app, group, words and tickets match.</span></span>
+      </label>
+      <label class="choice filter-manual-todos">
+        <input type="checkbox" id="filter-manual-todos">
+        <span class="choice-text"><b>Manual to-dos</b><span>To-dos written by hand, with no ticket. They show if their app, group and words match, whatever tickets the filter picks.</span></span>
       </label>
       <p id="filter-count" class="settings-help filter-count"></p>
       <div class="confirm-actions">
@@ -659,7 +739,7 @@
     <form method="dialog">
       <h2 data-i18n>Stop <span id="confirm-name"></span>?</h2>
       <p id="confirm-what"></p>
-      <p>You can reopen the conversation later with:</p>
+      <p id="confirm-reopen">You can reopen the conversation later with:</p>
       <pre id="confirm-resume"></pre>
       <div class="confirm-actions">
         <button value="cancel" class="btn" autofocus>Cancel</button>

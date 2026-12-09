@@ -322,6 +322,9 @@ main { padding: 20px 24px 48px; }
 .app-codex { color: var(--text); background: var(--panel-2); }
 .app-copilot { color: light-dark(#2f5fb3, #8fb3f0); border-color: light-dark(#d3def2, #2c3a55); }
 .app-antigravity { color: light-dark(#1a62d6, #8ab4f8); border-color: light-dark(#c6d8f7, #2c4a77); }
+.app-zed { color: light-dark(#4b4fc9, #aab0f5); border-color: light-dark(#d6d7f3, #33355c); }
+.app-herdbell-editor { color: light-dark(#8a5a00, #e2b866); border-color: light-dark(#ecdcb6, #4d3d1c); }
+.app-herdbell { color: light-dark(#2f7566, #8fd0c1); border-color: light-dark(#cde4de, #28463e); }
 .app-cursor { color: light-dark(#26251e, #edecec); border-color: light-dark(#d8d6cf, #3d3c38); }
 .app-opencode { color: light-dark(#4a4a52, #c9c9d1); border-color: light-dark(#d6d6dc, #3c3c44); }
 
@@ -544,12 +547,42 @@ main { padding: 20px 24px 48px; }
 .t-progress .ticket-dot { background: var(--accent); }
 .t-done .ticket-dot { background: var(--busy); }
 .t-closed .ticket-dot { background: var(--muted); }
+/* With colour-blind status colours, a shape for each ticket status as well,
+   as Linear draws them: a ring for To do, half full for In progress, full for
+   Done, and struck through for Cancelled. Done's blue is In progress's, and
+   To do's and Cancelled's greys are close. */
+:root[data-colors="color-blind"] .t-todo .ticket-dot { background: none; box-shadow: inset 0 0 0 1.5px var(--idle); }
+:root[data-colors="color-blind"] .t-progress .ticket-dot { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--accent); }
+:root[data-colors="color-blind"] .t-closed .ticket-dot { background: linear-gradient(135deg, transparent 40%, var(--muted) 40% 60%, transparent 60%); box-shadow: inset 0 0 0 1.5px var(--muted); }
 .t-done > a, .t-closed > a { color: var(--muted); }
 .ticket-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 6px 0 0; font-size: 11px; line-height: 1; }
 .ticket-x:hover { color: var(--danger); }
 button.ticket-add { cursor: pointer; padding: 1px 7px; color: var(--muted); border-style: dashed; font: inherit; }
 button.ticket-add:hover { color: var(--accent); }
 .ticket-for { font-weight: 600; margin: 0 0 8px; }
+
+/* Priority: one to three bars, or ! for Urgent, on a ticket's chip, and with
+   its name at the top of a card that has one, darker when set by hand */
+
+.prio { display: inline-flex; align-items: flex-end; gap: 1px; width: 11px; height: 10px; flex: none; }
+.prio i { width: 3px; border-radius: 1px; background: color-mix(in srgb, currentColor 28%, transparent); }
+.prio i:nth-child(1) { height: 40%; }
+.prio i:nth-child(2) { height: 70%; }
+.prio i:nth-child(3) { height: 100%; }
+.prio.p-low i:nth-child(1),
+.prio.p-normal i:nth-child(-n + 2),
+.prio.p-high i { background: currentColor; }
+.prio.p-urgent { align-items: center; justify-content: center; border-radius: 2px; background: var(--danger-fill); color: #fff; font-size: 9px; font-weight: 700; line-height: 1; }
+.prio-tag { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); white-space: nowrap; }
+.prio-tag.by-hand { color: var(--text); }
+.prio-tag.p-urgent { color: var(--danger); }
+
+/* Blocked, waiting on others: a no-entry mark on the ticket's chip, and a
+   tag at the top of its card */
+
+.blocked-mark { width: 9px; height: 9px; border-radius: 50%; flex: none; background: linear-gradient(#fff, #fff) center / 5px 1.5px no-repeat, var(--danger-fill); }
+.ticket.blocked { border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.tag.blocked { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 
 /* Complete's dialog, for a session with tickets: each ticket's comment and move */
 
@@ -1011,6 +1044,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, .msg .text:focus-v
 /* A field the chosen type doesn't use. Without this, .field's grid shows it. */
 #tracker-dialog .field[hidden] { display: none; }
 .tracker-help { margin-top: 10px; }
+/* Importing to-dos: how often, and Import now. */
+#ticket-import { margin-top: 14px; }
+#ticket-import .field { max-width: 180px; margin-bottom: 6px; }
 .filter-pick { margin-top: 14px !important; }
 .filter-pick legend { margin-bottom: 6px; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px; }

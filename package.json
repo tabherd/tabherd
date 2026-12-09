@@ -1,6 +1,6 @@
 {
   "name": "tabherd",
-  "version": "0.6.1",
+  "version": "0.7.0-beta.1",
   "description": "A dashboard for your coding agents (Claude Code, Codex, GitHub Copilot, OpenCode and Cursor CLI): which sessions need you, which are working, and what they last said",
   "keywords": [
     "claude-code",
@@ -12,12 +12,12 @@
     "dashboard",
     "agents"
   ],
-  "homepage": "https://github.com/tleeadams/tabherd#readme",
+  "homepage": "https://github.com/tabherd/tabherd#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tleeadams/tabherd.git"
+    "url": "git+https://github.com/tabherd/tabherd.git"
   },
-  "bugs": "https://github.com/tleeadams/tabherd/issues",
+  "bugs": "https://github.com/tabherd/tabherd/issues",
   "main": "server.js",
   "bin": {
     "tabherd": "launcher/npm.js"
