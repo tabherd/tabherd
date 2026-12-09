@@ -303,6 +303,7 @@
   'From its ticket, if it has one': 'La de su ticket, si tiene',
   'Priority: {priority}': 'Prioridad: {priority}',
   'Priority: {priority}, set by hand': 'Prioridad: {priority}, puesta a mano',
+  'Priority: {priority}, from {ticket}': 'Prioridad: {priority}, de {ticket}',
   // A ticket that's blocked, waiting on others.
   Blocked: 'Bloqueado',
   'Waiting on others': 'Esperando a otros',

@@ -10,20 +10,22 @@ on:
 permissions:
   contents: read
 
+# A pull request's newer push cancels its older run; pushes to main and
+# develop each run in full.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     # The dashboard runs anywhere Node does, so the tests run on each OS, with
-    # the oldest Node the app supports and the one releases bundle. macOS
-    # runners are scarce, and GitHub drops a job that waits too long for one,
-    # so macOS runs only the one releases bundle; Windows and Linux cover 18.
+    # the oldest Node the app supports and the one releases bundle. macOS's
+    # run in the macos job, below.
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
         node: [18, 24]
-        exclude:
-          - os: macos-latest
-            node: 18
     runs-on: ${{ matrix.os }}
     # The tests take under a minute. A runner that stops answering otherwise
     # holds the check open for hours.
@@ -63,13 +65,14 @@ jobs:
           retention-days: 7
 
   app:
-    # Lints the desktop app and compiles it on each system, so a change that
-    # breaks it on one shows up before that system's release does.
+    # Lints the desktop app and compiles it on Windows and Linux, so a change
+    # that breaks it on one shows up before that system's release does.
+    # macOS's is built in the macos job.
     needs: test
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04, macos-latest]
+        os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -92,36 +95,30 @@ jobs:
       - run: node ../../scripts/stage-app.js
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      # On macOS and Linux, the app to try, kept for a week, built as a
-      # release's is, by the release script: signed ad hoc on macOS. The
-      # build job makes Windows' installer.
+      # On Linux, the app to try, kept for a week, built as a release's is, by
+      # the release script. The build job makes Windows' installer.
       - name: Build the app to try
-        if: runner.os != 'Windows'
-        run: node ../../scripts/build-release.js --target ${{ runner.os == 'Linux' && 'linux-x64' || 'macos-arm64' }} --app
-      # As the release checks it, so a change that breaks it shows up here.
-      - name: Check the ad hoc signature
-        if: runner.os == 'macOS'
-        run: codesign --verify --deep --strict --verbose=2 target/aarch64-apple-darwin/release/bundle/macos/Tabherd.app
+        if: runner.os == 'Linux'
+        run: node ../../scripts/build-release.js --target linux-x64 --app
       - uses: actions/upload-artifact@v7
-        if: runner.os != 'Windows'
+        if: runner.os == 'Linux'
         with:
           name: app-${{ matrix.os }}
           path: |
-            dist/*.dmg
             dist/*.deb
             dist/*.rpm
             dist/*.AppImage
           retention-days: 7
 
   build-unix:
-    # Builds this system's macOS or Linux release, unpacks it and tries it:
-    # the launcher starts the dashboard, and --install and --uninstall work.
-    # On macOS, the installed Tabherd.app is opened too.
+    # Builds the Linux release, unpacks it and tries it: the launcher starts
+    # the dashboard, and --install and --uninstall work. The macos job does
+    # the same on macOS.
     needs: test
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -141,12 +138,68 @@ jobs:
           for i in $(seq 1 20); do curl -sf "http://127.0.0.1:$PORT/" | grep -q '<title>Tabherd</title>' && break; sleep 1; done
           curl -sf "http://127.0.0.1:$PORT/" | grep -q '<title>Tabherd</title>' || { echo "::error::The dashboard didn't start."; exit 1; }
           ./tabherd --install
-          if [ "$RUNNER_OS" = macOS ]; then open "$HOME/Applications/Tabherd.app"; fi
           ./tabherd --uninstall
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
           path: dist/*.tar.gz
+          retention-days: 7
+
+  macos:
+    # Everything CI checks on macOS, in one job that starts at once: the
+    # tests, the release tried as build-unix tries Linux's, and the app linted,
+    # built and signed ad hoc as a release's is. GitHub's macOS runners are
+    # scarce, and it cancels a job it finds none for within 15 minutes, so
+    # each macOS job is another chance of that. Its artifacts are named as the
+    # separate jobs' were.
+    name: macOS
+    runs-on: macos-latest
+    # Usually 5 minutes; the separate jobs took up to 15, 11 and 21.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: npm test
+      - run: npm run check-package
+      - run: node scripts/build-release.js --download-node
+      - name: Try the release
+        env:
+          PORT: '4421'
+        run: |
+          mkdir try && tar -xzf dist/tabherd-v*.tar.gz -C try
+          cd try/tabherd-*
+          export TABHERD_DATA_DIR="$(mktemp -d)"
+          ./tabherd
+          for i in $(seq 1 20); do curl -sf "http://127.0.0.1:$PORT/" | grep -q '<title>Tabherd</title>' && break; sleep 1; done
+          curl -sf "http://127.0.0.1:$PORT/" | grep -q '<title>Tabherd</title>' || { echo "::error::The dashboard didn't start."; exit 1; }
+          ./tabherd --install
+          open "$HOME/Applications/Tabherd.app"
+          ./tabherd --uninstall
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-latest
+          path: dist/*.tar.gz
+          retention-days: 7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app/src-tauri
+      - name: Lint the app, and build it to try, signed ad hoc
+        working-directory: app/src-tauri
+        run: |
+          node ../../scripts/stage-app.js
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          node ../../scripts/build-release.js --target macos-arm64 --app
+          codesign --verify --deep --strict --verbose=2 target/aarch64-apple-darwin/release/bundle/macos/Tabherd.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-macos-latest
+          path: dist/*.dmg
           retention-days: 7
 
   all-passed:
@@ -155,16 +208,34 @@ jobs:
     # count as passing, so this runs regardless and checks each result.
     name: All checks passed
     if: always()
-    needs: [test, build, build-unix, app]
+    needs: [test, build, build-unix, app, macos]
     runs-on: ubuntu-latest
+    permissions:
+      # To ask whether GitHub ever gave the macOS job a runner.
+      actions: read
     steps:
       - name: Check every job passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          GH_TOKEN: ${{ github.token }}
+          OTHERS: ${{ needs.test.result }} ${{ needs.build.result }} ${{ needs.build-unix.result }} ${{ needs.app.result }}
+          MACOS: ${{ needs.macos.result }}
+        # A pull request isn't held up when GitHub found no macOS runner at
+        # all, as it often doesn't: the job was cancelled without running a
+        # step. A macOS failure, or a run that timed out, still holds it, and
+        # so does a missing runner on main and develop.
         run: |
-          for result in $RESULTS; do
+          for result in $OTHERS; do
             if [ "$result" != "success" ]; then
               echo "::error::A required job ended with: $result"
               exit 1
             fi
           done
+          [ "$MACOS" = success ] && exit 0
+          runner=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "macOS") | .runner_name // ""')
+          if [ "$MACOS" = cancelled ] && [ -z "$runner" ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "::warning::GitHub found no macOS runner, so macOS wasn't checked. Re-run the macOS job to check it."
+            exit 0
+          fi
+          echo "::error::The macOS job ended with: $MACOS"
+          exit 1

@@ -562,7 +562,7 @@ button.ticket-add:hover { color: var(--accent); }
 .ticket-for { font-weight: 600; margin: 0 0 8px; }
 
 /* Priority: one to three bars, or ! for Urgent, on a ticket's chip, and with
-   its name at the top of a card whose to-do had it set by hand */
+   its name at the top of a card that has one, darker when set by hand */
 
 .prio { display: inline-flex; align-items: flex-end; gap: 1px; width: 11px; height: 10px; flex: none; }
 .prio i { width: 3px; border-radius: 1px; background: color-mix(in srgb, currentColor 28%, transparent); }
@@ -574,6 +574,7 @@ button.ticket-add:hover { color: var(--accent); }
 .prio.p-high i { background: currentColor; }
 .prio.p-urgent { align-items: center; justify-content: center; border-radius: 2px; background: var(--danger-fill); color: #fff; font-size: 9px; font-weight: 700; line-height: 1; }
 .prio-tag { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); white-space: nowrap; }
+.prio-tag.by-hand { color: var(--text); }
 .prio-tag.p-urgent { color: var(--danger); }
 
 /* Blocked, waiting on others: a no-entry mark on the ticket's chip, and a
