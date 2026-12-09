@@ -26,6 +26,23 @@ test('a to-do is cleaned up and checked', () => {
   assert.equal(todos.find(made.todo.id), null);
 });
 
+test('a to-do can have a priority set by hand, which its session has too', () => {
+  const { todo } = todos.create({ title: 'Fix the outage', priority: 'urgent' });
+  const pending = () => todos.pending(Date.now()).find((t) => t.id === todo.id);
+  assert.equal(pending().priority, 'urgent');
+  assert.ok(todos.edit(todo.id, { title: 'Fix the outage now' }).ok);
+  assert.equal(pending().priority, 'urgent', 'left as it was if not given');
+  assert.ok(todos.edit(todo.id, { title: 'Fix the outage now', priority: 'whenever' }).ok);
+  assert.equal(pending().priority, null, "one that isn't a priority leaves it to its tickets");
+  assert.ok(todos.edit(todo.id, { title: 'Fix the outage now', priority: 'low' }).ok);
+  todos.started(todo.id, ID1);
+  const agents = [{ id: ID1, pid: 42, startedAt: 500, prompts: 1 }];
+  todos.observe(agents, Date.now());
+  assert.equal(agents[0].todo.priority, 'low', "on its session's card");
+  assert.equal(todos.create({ title: 'No priority' }).todo.priority, undefined);
+  for (const t of [todo, ...todos.pending(Date.now())]) todos.remove(t.id);
+});
+
 test('a started to-do follows its session until it closes, and comes back on resume', () => {
   const { todo } = todos.create({ title: 'Ship it' });
   const id = todo.id;

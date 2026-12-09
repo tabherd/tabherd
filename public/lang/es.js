@@ -120,6 +120,9 @@
   'In progress': 'En curso',
   'No ticket': 'Sin ticket',
   'ticket: {statuses}': 'ticket: {statuses}',
+  'No priority': 'Sin prioridad',
+  'priority: {priorities}': 'prioridad: {priorities}',
+  Priority: 'Prioridad',
   'Shows {n} card now.': 'Ahora muestra {n} tarjeta.',
   'Shows {n} cards now.': 'Ahora muestra {n} tarjetas.',
   'Move up': 'Subir',
@@ -293,6 +296,13 @@
   Title: 'Título',
   Notes: 'Notas',
   'Start with': 'Iniciar con',
+  Urgent: 'Urgente',
+  High: 'Alta',
+  Normal: 'Normal',
+  Low: 'Baja',
+  'From its ticket, if it has one': 'La de su ticket, si tiene',
+  'Priority: {priority}': 'Prioridad: {priority}',
+  'Priority: {priority}, set by hand': 'Prioridad: {priority}, puesta a mano',
   'Claude accounts': 'Cuentas de Claude',
   'Claude Code keeps each account it signs in to in a folder of its own, chosen with <code>CLAUDE_CONFIG_DIR</code>. Sessions in the default folder get cards. Choose more folders to watch them too.':
     'Claude Code guarda cada cuenta con la que inicia sesión en una carpeta propia, elegida con <code>CLAUDE_CONFIG_DIR</code>. Las sesiones de la carpeta predeterminada tienen tarjeta. Elige más carpetas para seguirlas también.',
@@ -434,11 +444,17 @@
   'Colour-blind': 'Daltonismo',
   'Colour-blind shows Working in blue and Needs you in orange, which red-green colour blindness keeps apart, and gives each status a shape of its own: a dot, a triangle, a ring and a square.':
     'Daltonismo muestra Trabajando en azul y Te necesita en naranja, que el daltonismo rojo-verde distingue bien, y da a cada estado una forma propia: un punto, un triángulo, un anillo y un cuadrado.',
+  "Tickets' dots get shapes too: a ring for To do, half full for In progress, full for Done, and struck through for Cancelled.":
+    'Los puntos de los tickets también tienen forma: un anillo para Por hacer, medio lleno para En curso, lleno para Hecho y tachado para Cancelado.',
   'To-do order': 'Orden de las tareas',
   'By ticket status': 'Por estado del ticket',
   'Oldest first': 'Más antiguas primero',
   'By ticket status puts to-dos without a ticket first, then those whose ticket is in progress, to do, then done, each furthest along first.':
     'Por estado del ticket pone primero las tareas sin ticket, luego aquellas cuyo ticket está en curso, por hacer y hecho, cada grupo con las más avanzadas primero.',
+  'By priority': 'Por prioridad',
+  'Urgent to-dos come first in every order.': 'Las tareas urgentes van primero en cualquier orden.',
+  "By priority puts Urgent first and to-dos with no priority last, each priority by ticket status. A to-do's priority is the one set on it, or else its ticket's.":
+    'Por prioridad pone primero las urgentes y al final las tareas sin prioridad, y dentro de cada prioridad, por estado del ticket. La prioridad de una tarea es la que se le puso, o si no, la de su ticket.',
   'Card size': 'Tamaño de las tarjetas',
   'Fit content': 'Ajustar al contenido',
   Default: 'Predeterminado',
@@ -523,6 +539,14 @@
     'Cada ticket asignado a ti que no esté hecho se convierte en una tarea, una sola vez. Los nuevos siguen llegando. Una tarea que cambies o borres no se vuelve a crear.',
   'Its to-dos start in': 'Sus tareas empiezan en',
   'Import from these statuses': 'Importar desde estos estados',
+  'Import from this priority up': 'Importar desde esta prioridad',
+  'Any priority, or none': 'Cualquier prioridad, o ninguna',
+  'Urgent only': 'Solo urgentes',
+  'High and up': 'Alta o más',
+  'Normal and up': 'Normal o más',
+  'Low and up': 'Baja o más',
+  "Tickets with a lower priority, or none, aren't imported, and to-dos already imported from one, not yet started, are hidden unless you've set their priority. Once a ticket's priority rises, its to-do comes in or shows again. GitHub issues get theirs from labels such as P1 or priority: high.":
+    'Los tickets con una prioridad más baja, o sin ella, no se importan, y las tareas ya importadas de uno, sin empezar, se ocultan salvo que les hayas puesto prioridad. Cuando sube la prioridad de un ticket, su tarea llega o vuelve a mostrarse. Los issues de GitHub la toman de etiquetas como P1 o priority: high.',
   'Asking it for its statuses…': 'Pidiéndole sus estados…',
   "Tickets in a status you untick aren't imported, and to-dos already imported from one, not yet started, are hidden. Once a ticket moves to a ticked status, its to-do comes in or shows again.":
     'Los tickets en un estado que desmarques no se importan, y las tareas ya importadas de uno, sin empezar, se ocultan. Cuando un ticket pasa a un estado marcado, su tarea llega o vuelve a mostrarse.',

@@ -92,6 +92,20 @@ const ticketStatus = (x) => {
   const cats = (x.tickets || []).map((t) => t.category);
   return cats.length ? ['todo', 'progress', 'done', 'closed'].find((c) => cats.includes(c)) || 'progress' : 'none';
 };
+// Priorities, most pressing first: a ticket's, in the dashboard's four, or
+// one set by hand on a to-do.
+const PRIORITIES = { urgent: tr('Urgent'), high: tr('High'), normal: tr('Normal'), low: tr('Low') };
+const PRIORITY_ORDER = ['urgent', 'high', 'normal', 'low'];
+// The priorities a filter can pick, or none.
+const FILTER_PRIORITIES = { ...PRIORITIES, none: tr('No priority') };
+// A card's priority: its to-do's, set by hand, else its most pressing
+// ticket's, or null.
+function cardPriority(x, isTodo) {
+  const own = isTodo ? x.priority : x.todo?.priority;
+  if (PRIORITY_ORDER.includes(own)) return own;
+  const ranks = (x.tickets || []).map((t) => PRIORITY_ORDER.indexOf(t.priority)).filter((r) => r !== -1);
+  return ranks.length ? PRIORITY_ORDER[Math.min(...ranks)] : null;
+}
 const MAX_FILTERS = 12;
 const PERMISSION_MODES = {
   bypassPermissions: tr('bypass'),
@@ -1225,6 +1239,7 @@ function card(a) {
       { class: 'card-head' },
       el('span', { class: `badge s-${a.status}`, title: st.hint }, el('span', { class: 'dot' }), st.label),
       since(a.statusSince),
+      priorityTag(a.todo?.priority),
       el('span', { class: 'spacer' }),
       groupChip(a, a.cwd),
       appTag(a),
@@ -1267,11 +1282,26 @@ function card(a) {
 // name and number, without its owner.
 const ticketKey = (t) => (t.type === 'github' ? t.key.replace(/^[^/]+\//, '') : t.key);
 
+// A priority's mark: one to three bars, or ! for Urgent, as trackers draw them.
+function priorityIcon(priority) {
+  if (!PRIORITIES[priority]) return null;
+  return el('span', { class: `prio p-${priority}`, 'aria-hidden': 'true' }, priority === 'urgent' ? '!' : [el('i'), el('i'), el('i')]);
+}
+
+// A priority set by hand on a to-do, at the top of its card, and of its
+// session's once it's started. A ticket's priority is on its chip.
+function priorityTag(priority) {
+  if (!PRIORITIES[priority]) return null;
+  return el('span', { class: `prio-tag p-${priority}`, title: tr('Priority: {priority}, set by hand', { priority: PRIORITIES[priority] }) }, priorityIcon(priority), PRIORITIES[priority]);
+}
+
 // A ticket's chip: its key and status, with a dot in its status group's
-// colour, opening the ticket. Its title, assignee and tracker show on hover.
+// colour and its priority's mark, opening the ticket. Its title, priority,
+// assignee and tracker show on hover.
 function ticketChip(t, remove) {
-  const tip = [t.title, t.assignee ? tr('Assigned to {name}', { name: t.assignee }) : null, t.trackerName].filter(Boolean).join('\n');
-  const label = [el('span', { class: 'ticket-dot' }), `${ticketKey(t)} · ${t.status}`];
+  const priority = t.priorityName || PRIORITIES[t.priority];
+  const tip = [t.title, priority ? tr('Priority: {priority}', { priority }) : null, t.assignee ? tr('Assigned to {name}', { name: t.assignee }) : null, t.trackerName].filter(Boolean).join('\n');
+  const label = [el('span', { class: 'ticket-dot' }), priorityIcon(t.priority), `${ticketKey(t)} · ${t.status}`];
   return el(
     'span',
     { class: `ticket t-${t.category}` },
@@ -1375,6 +1405,9 @@ function editTodo(t) {
   for (const app of OTHER_APPS) $('todo-app').querySelector(`option[value="${app}"]`).hidden = !appInstalled(app);
   $('todo-app-default').textContent = tr('As in Settings ({app})', { app: APPS[snap?.newSessionApp] || APPS.claude });
   $('todo-app').value = t?.app || '';
+  // Left unset, its ticket's priority is its own.
+  $('todo-priority-default').textContent = snap?.trackerCount ? tr('From its ticket, if it has one') : tr('None');
+  $('todo-priority').value = t?.priority || '';
   // Its tickets, once there's a tracker to look them up in.
   $('todo-tickets-field').hidden = !snap?.trackerCount && !t?.ticketRefs?.length;
   $('todo-tickets').value = refsText(t?.ticketRefs);
@@ -1456,6 +1489,7 @@ function todoCard(t) {
       { class: 'card-head' },
       el('span', { class: `badge s-todo${t.starting ? ' starting' : ''}` }, el('span', { class: 'dot' }), t.starting ? tr('Starting') : tr('To-do')),
       since(t.starting ? t.startedAt : t.createdAt),
+      priorityTag(t.priority),
       el('span', { class: 'spacer' }),
       groupChip(t, t.cwd || snap?.todoStartsIn),
       // The app it will start, once there's a choice.
@@ -1516,7 +1550,7 @@ $('todo-form').addEventListener('submit', async (e) => {
   const save = $('todo-save');
   save.disabled = true;
   try {
-    const body = { title: $('todo-title').value, notes: $('todo-notes').value, app: $('todo-app').value || null, tickets: $('todo-tickets').value };
+    const body = { title: $('todo-title').value, notes: $('todo-notes').value, app: $('todo-app').value || null, priority: $('todo-priority').value || null, tickets: $('todo-tickets').value };
     await api(editingTodo ? `/api/todos/${editingTodo.id}` : '/api/todos', body);
     $('todo-dialog').close();
     refresh();
@@ -1796,7 +1830,7 @@ function render() {
   const agents = snap.agents
     .filter((a) => !onMemoryCard(a) && inView(a))
     .sort((x, y) => status(x).rank - status(y).rank || x.startedAt - y.startedAt);
-  const todos = (snap.todos || []).filter(inView).sort((x, y) => (todoOrder === 'status' ? compareRanks(x.ticketRank, y.ticketRank) : 0) || x.createdAt - y.createdAt);
+  const todos = (snap.todos || []).filter(inView).sort(compareTodos);
   renderFilterTabs(agents, todos);
   // The tab's title counts every session that needs you, whatever's shown.
   const needsYou = snap.agents.filter((a) => a.status === 'waiting').length;
@@ -1936,8 +1970,8 @@ $('group-filter').addEventListener('change', (e) => {
 // ---- filters -------------------------------------------------------------------
 
 // The tabs across the top: All, then the filters kept on the server, in their
-// order, then the filters' menu. Each can pick statuses, apps, groups and
-// words; a list left empty matches any.
+// order, then the filters' menu. Each can pick statuses, apps, groups,
+// tickets' statuses, priorities and words; a list left empty matches any.
 const filterDef = (id) => (snap?.filters || []).find((f) => f.id === id) || null;
 
 // Whether a card shows under a filter, or under All (null). To-do cards have
@@ -1952,6 +1986,7 @@ function matchesFilter(f, x, isTodo) {
   if (f.apps.length && !f.apps.includes(x.app || 'claude')) return false;
   if (f.groups.length && !f.groups.includes(x.group || 'none')) return false;
   if (f.tickets.length && !manual && !f.tickets.includes(ticketStatus(x))) return false;
+  if (f.priorities?.length && !f.priorities.includes(cardPriority(x, isTodo) || 'none')) return false;
   if (f.text) {
     const words = [x.name, x.title, x.cwd, x.where].filter(Boolean).join(' ').toLowerCase();
     if (!f.text.toLowerCase().split(' ').every((w) => words.includes(w))) return false;
@@ -1969,6 +2004,7 @@ function describeFilter(f) {
     f.apps.length ? or(f.apps, (a) => APPS[a]) : null,
     f.groups.length ? tr('in {groups}', { groups: or(f.groups, (g) => (g === 'none' ? tr('no group') : groupDef(g)?.name)) }) : null,
     f.tickets.length ? tr('ticket: {statuses}', { statuses: or(f.tickets, (s) => FILTER_TICKETS[s]) }) : null,
+    f.priorities?.length ? tr('priority: {priorities}', { priorities: or(f.priorities, (p) => FILTER_PRIORITIES[p]) }) : null,
     f.text ? `“${f.text}”` : null,
     // Both kinds of to-do are all of them.
     f.todos && f.manualTodos ? tr('and to-dos') : f.todos ? tr('and to-dos with tickets') : f.manualTodos ? tr('and manual to-dos') : null,
@@ -2099,6 +2135,7 @@ function filterFromForm() {
     apps: ticked('filter-apps'),
     groups: ticked('filter-groups'),
     tickets: ticked('filter-tickets'),
+    priorities: ticked('filter-priorities'),
     text: $('filter-text').value.replace(/\s+/g, ' ').trim(),
     todos: $('filter-todos').checked,
     manualTodos: $('filter-manual-todos').checked,
@@ -2131,6 +2168,8 @@ function editFilter(f) {
   // Tickets' statuses, once there's a tracker to read them from.
   $('filter-tickets-field').hidden = !snap?.trackerCount && !f?.tickets.length;
   filterChecks($('filter-tickets'), Object.entries(FILTER_TICKETS), f?.tickets || []);
+  // Priorities can be set by hand, so they're there without a tracker.
+  filterChecks($('filter-priorities'), Object.entries(FILTER_PRIORITIES), f?.priorities || []);
   $('filter-text').value = f?.text || '';
   $('filter-todos').checked = !!f?.todos;
   $('filter-manual-todos').checked = !!f?.manualTodos;
@@ -3182,9 +3221,16 @@ languageSelect.addEventListener('change', (e) => {
   location.reload();
 });
 
-// To-dos by their tickets' status, furthest along first, or oldest first.
-// The server ranks each one (tickets.rank); the ranks are compared item by item.
+// To-dos by their tickets' status, furthest along first; by priority, then
+// their tickets' status; or oldest first. Urgent ones come first whichever it
+// is. The server ranks each one's tickets (tickets.rank); the ranks are
+// compared item by item.
 let todoOrder = 'status';
+// Most pressing first, and those with no priority last.
+const priorityRank = (t) => {
+  const p = cardPriority(t, true);
+  return p ? PRIORITY_ORDER.indexOf(p) : PRIORITY_ORDER.length;
+};
 function compareRanks(a = [0], b = [0]) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     if (a[i] === b[i]) continue;
@@ -3194,7 +3240,11 @@ function compareRanks(a = [0], b = [0]) {
   }
   return 0;
 }
-radioSetting('todo-order', ['status', 'created'], (order) => {
+function compareTodos(x, y) {
+  const urgent = (t) => (cardPriority(t, true) === 'urgent' ? 0 : 1);
+  return urgent(x) - urgent(y) || (todoOrder === 'priority' ? priorityRank(x) - priorityRank(y) : 0) || (todoOrder !== 'created' ? compareRanks(x.ticketRank, y.ticketRank) : 0) || x.createdAt - y.createdAt;
+}
+radioSetting('todo-order', ['status', 'priority', 'created'], (order) => {
   todoOrder = order;
   render();
 });
@@ -4066,6 +4116,7 @@ function openTrackerDialog(t = null) {
   $('tracker-prefixes').value = (t?.prefixes || []).join(', ');
   $('tracker-import').checked = Boolean(t?.import);
   $('tracker-import-folder').value = shortPath(t?.importFolder || '');
+  $('tracker-min-priority').value = t?.minPriority || '';
   // Left empty, they start where other to-dos do.
   $('tracker-import-folder').placeholder = shortPath(serverSettings?.todoStartFolder || repoData?.root || '');
   trackerStatuses = null;
@@ -4119,6 +4170,7 @@ function showTrackerFields() {
   $('tracker-prefixes-field').hidden = type === 'github';
   $('tracker-help').textContent = TRACKER_HELP[type];
   $('tracker-import-folder-field').hidden = !$('tracker-import').checked;
+  $('tracker-priority-field').hidden = !$('tracker-import').checked;
   // GitHub imports open issues, so there's no status to leave out. A new
   // tracker lists its statuses once it's saved and signed in.
   $('tracker-statuses-field').hidden = !$('tracker-import').checked || type === 'github';
@@ -4144,6 +4196,7 @@ $('tracker-form').addEventListener('submit', async (e) => {
     import: $('tracker-import').checked,
     importFolder: $('tracker-import-folder').value,
     skipStatuses: $('tracker-type').value === 'github' ? [] : skippedStatuses(),
+    minPriority: $('tracker-min-priority').value,
     // Left empty while editing, the saved token is kept.
     ...(token || !editingTracker ? { token } : {}),
   };

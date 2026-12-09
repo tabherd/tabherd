@@ -113,6 +113,24 @@ test("a tracker's Import is off at first, and its folder must be one on this com
   assert.equal(trackers.cleanList([on])[0].importFolder, path.resolve(dir));
 });
 
+test('a tracker can import only from a priority up, and imports any priority at first', () => {
+  assert.equal(trackers.save([], JIRA).tracker.minPriority, '', 'any priority, or none');
+  assert.equal(trackers.save([], { ...JIRA, minPriority: 'high' }).tracker.minPriority, 'high');
+  assert.equal(trackers.save([], { type: 'github', name: 'GitHub', minPriority: 'urgent' }).tracker.minPriority, 'urgent', 'GitHub too, by its labels');
+  assert.equal(trackers.save([], { ...JIRA, minPriority: 'medium' }).ok, false, "only the dashboard's four");
+});
+
+test("a tracker's names for its priorities go into the dashboard's four", () => {
+  const names = {
+    urgent: ['Highest', 'Blocker', 'Critical', 'Urgent', 'P0'],
+    high: ['High', 'Major', 'P1', 'P1 - High'],
+    normal: ['Medium', 'Normal', 'P2'],
+    low: ['Low', 'Lowest', 'Minor', 'Trivial', 'P3', 'priority: low', 'Priority/Low'],
+  };
+  for (const [priority, list] of Object.entries(names)) for (const name of list) assert.equal(trackers.priorityOf(name), priority, name);
+  for (const name of ['', null, 'Someday', 'P5 - Someday']) assert.equal(trackers.priorityOf(name), null, String(name));
+});
+
 // Each system's search for what's assigned to you, answering as its
 // documentation says, and keeping what was asked.
 function searchStandIn() {
@@ -126,8 +144,8 @@ function searchStandIn() {
         res.writeHead(status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(data));
       };
-      const issue = (key, name, category) => ({ key, fields: { summary: `Fix ${key}`, status: { name, statusCategory: { key: category } }, assignee: { displayName: 'Ada' } } });
-      if (req.url === '/cloud/rest/api/3/search/jql') return reply(200, { issues: [issue('ABC-2', 'In Progress', 'indeterminate'), issue('ABC-1', 'To Do', 'new'), { key: 'not a key' }], isLast: true });
+      const issue = (key, name, category, priority) => ({ key, fields: { summary: `Fix ${key}`, status: { name, statusCategory: { key: category } }, ...(priority ? { priority: { name: priority } } : {}), assignee: { displayName: 'Ada' } } });
+      if (req.url === '/cloud/rest/api/3/search/jql') return reply(200, { issues: [issue('ABC-2', 'In Progress', 'indeterminate', 'Major'), issue('ABC-1', 'To Do', 'new', 'Someday'), { key: 'not a key' }], isLast: true });
       if (req.url === '/dc/rest/api/2/search') return reply(200, { issues: [issue('OPS-7', 'Open', 'new')], total: 1 });
       if (req.url === '/badproject/rest/api/3/search/jql') return reply(400, { errorMessages: ["The value 'NOPE' does not exist for the field 'project'."] });
       if (req.url === '/cloud/rest/api/3/status') {
@@ -152,11 +170,12 @@ function searchStandIn() {
       }
       if (req.url === '/linear') {
         if (req.headers.authorization !== 'lin_api_ok') return reply(400, { errors: [{ message: 'Authentication required, not authenticated' }] });
-        const node = { identifier: 'ENG-42', title: 'Tidy the CSS', url: 'https://linear.app/acme/issue/ENG-42/tidy', state: { name: 'Backlog', type: 'backlog', position: 1.5 }, assignee: { name: 'Lin' } };
-        return reply(200, { data: { viewer: { assignedIssues: { nodes: [node] } } } });
+        const node = { identifier: 'ENG-42', title: 'Tidy the CSS', url: 'https://linear.app/acme/issue/ENG-42/tidy', state: { name: 'Backlog', type: 'backlog', position: 1.5 }, priority: 2, priorityLabel: 'High', assignee: { name: 'Lin' } };
+        const none = { identifier: 'ENG-43', title: 'Someday', url: 'https://linear.app/acme/issue/ENG-43/someday', state: { name: 'Backlog', type: 'backlog', position: 1.5 }, priority: 0, priorityLabel: 'No priority', assignee: { name: 'Lin' } };
+        return reply(200, { data: { viewer: { assignedIssues: { nodes: [node, none] } } } });
       }
       if (req.url.startsWith('/zd/api/v2/search.json?')) {
-        return reply(200, { results: [{ id: 4567, result_type: 'ticket', subject: 'Refund', status: 'open' }, { id: 9, result_type: 'user', name: 'Not a ticket' }] });
+        return reply(200, { results: [{ id: 4567, result_type: 'ticket', subject: 'Refund', status: 'open', priority: 'normal' }, { id: 4568, result_type: 'ticket', subject: 'Invoice', status: 'new', priority: null }, { id: 9, result_type: 'user', name: 'Not a ticket' }] });
       }
       reply(404, {});
     });
@@ -178,10 +197,18 @@ test("each tracker is asked for what's assigned to you and not done", async () =
       ],
       'newest updated first, as Jira gave them',
     );
+    assert.deepEqual(
+      cloud.tickets.map((x) => [x.priority, x.priorityName]),
+      [
+        ['high', 'Major'],
+        [undefined, 'Someday'],
+      ],
+      "Jira's names for its priorities, and one that isn't one of the four",
+    );
     const cloudAsked = s.asked.find((a) => a.url.endsWith('/search/jql'));
     assert.equal(cloudAsked.method, 'POST');
     assert.equal(cloudAsked.body.jql, 'assignee = currentUser() AND statusCategory != Done AND project in ("ABC", "OPS") ORDER BY updated DESC');
-    assert.deepEqual([cloudAsked.body.fields, cloudAsked.body.maxResults], [['summary', 'status', 'assignee'], 100]);
+    assert.deepEqual([cloudAsked.body.fields, cloudAsked.body.maxResults], [['summary', 'status', 'priority', 'assignee'], 100]);
     const dc = await trackers.assigned(t({ ...JIRA, url: `${s.base}/dc`, email: '', prefixes: [] }));
     assert.deepEqual(
       dc.tickets.map((x) => x.key),
@@ -192,8 +219,10 @@ test("each tracker is asked for what's assigned to you and not done", async () =
     assert.equal((await trackers.assigned(t({ ...JIRA, url: `${s.base}/badproject` }))).error, "Jira answered 400: The value 'NOPE' does not exist for the field 'project'.");
 
     const linear = await trackers.assigned(t({ type: 'linear', name: 'L', token: 'lin_api_ok', prefixes: ['ENG'] }));
-    assert.deepEqual(linear.tickets, [{ key: 'ENG-42', title: 'Tidy the CSS', status: 'Backlog', category: 'todo', stage: 1, position: 1.5, assignee: 'Lin', url: 'https://linear.app/acme/issue/ENG-42/tidy' }]);
+    assert.deepEqual(linear.tickets[0], { key: 'ENG-42', title: 'Tidy the CSS', status: 'Backlog', category: 'todo', stage: 1, position: 1.5, priority: 'high', priorityName: 'High', assignee: 'Lin', url: 'https://linear.app/acme/issue/ENG-42/tidy' });
+    assert.deepEqual([linear.tickets[1].priority, linear.tickets[1].priorityName], [undefined, undefined], 'No priority is none');
     const linearAsked = s.asked.find((a) => a.url === '/linear').body;
+    assert.match(linearAsked.query, / priority priorityLabel /);
     assert.match(linearAsked.query, /state \{ name type position \}/, "the state's place in its team's workflow is asked for");
     assert.match(linearAsked.query, /viewer \{ assignedIssues\(first: \$first, orderBy: updatedAt, filter: \$filter\)/);
     assert.deepEqual(linearAsked.variables, { first: 100, filter: { state: { type: { nin: ['completed', 'canceled', 'duplicate'] } }, team: { key: { in: ['ENG'] } } } });
@@ -201,8 +230,11 @@ test("each tracker is asked for what's assigned to you and not done", async () =
 
     const zd = await trackers.assigned(t({ type: 'zendesk', name: 'Z', url: `${s.base}/zd`, email: 'me@example.com', token: 'z' }));
     assert.deepEqual(
-      zd.tickets.map((x) => [x.key, x.status]),
-      [['#4567', 'Open']],
+      zd.tickets.map((x) => [x.key, x.status, x.priority, x.priorityName]),
+      [
+        ['#4567', 'Open', 'normal', 'Normal'],
+        ['#4568', 'New', undefined, undefined],
+      ],
       'only tickets, not other results',
     );
     const zdUrl = new URL(s.asked.find((a) => a.url.startsWith('/zd/')).url, s.base);
@@ -223,13 +255,24 @@ test("GitHub's assigned issues come from gh, without pull requests, their keys i
     return {
       ok: true,
       stdout: JSON.stringify([
-        { number: 5, title: 'Crash on start', state: 'open', state_reason: null, repo: 'Octo/App', assignee: { login: 'octocat' } },
+        { number: 5, title: 'Crash on start', state: 'open', state_reason: null, repo: 'Octo/App', assignee: { login: 'octocat' }, labels: ['bug', 'low-hanging fruit', 'priority: low', 'P1 - High'] },
+        { number: 7, title: 'Tidy up', state: 'open', state_reason: null, repo: 'octo/app', assignee: { login: 'octocat' }, labels: ['low-hanging fruit', 'major-version'] },
         { number: 6, title: 'A pull request', state: 'open', repo: 'octo/app', pull_request: {} },
       ]),
     };
   });
   const r = await trackers.assigned(gh);
-  assert.deepEqual(r.tickets, [{ key: 'octo/app#5', title: 'Crash on start', status: 'Open', category: 'progress', assignee: 'octocat', url: 'https://github.com/octo/app/issues/5', pullRequest: false }]);
+  assert.deepEqual(
+    r.tickets[0],
+    { key: 'octo/app#5', title: 'Crash on start', status: 'Open', category: 'progress', priority: 'high', priorityName: 'P1 - High', assignee: 'octocat', url: 'https://github.com/octo/app/issues/5', pullRequest: false },
+    'its most pressing priority label',
+  );
+  assert.deepEqual(
+    r.tickets.map((x) => x.key),
+    ['octo/app#5', 'octo/app#7'],
+  );
+  assert.equal(r.tickets[1].priority, undefined, "labels that don't say they're a priority aren't taken for one");
+  assert.ok(args[args.indexOf('--jq') + 1].includes('labels: [.labels[].name]'), 'its labels, by name');
   assert.deepEqual(args.slice(0, 10), ['api', '-X', 'GET', 'issues', '-f', 'filter=assigned', '-f', 'state=open', '-f', 'sort=updated']);
   assert.ok(args[args.indexOf('--jq') + 1].includes('select(.pull_request == null)'), 'pull requests are left out before they leave gh');
   trackers.useGh(async () => ({ ok: false, stdout: '', stderr: 'HTTP 401: Bad credentials' }));

@@ -6,6 +6,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
+const vm = require('vm');
 
 // tickets.json goes in a folder of its own.
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tabherd-tickets-'));
@@ -252,6 +253,41 @@ test('sorted by ticket status, to-dos go furthest along first, those without a t
   );
 });
 
+test('urgent to-dos come first, whichever the to-do order', () => {
+  // The page's own compareTodos, from public/app.js, lifted out and run here.
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+  const lift = (re) => app.match(re)[0];
+  const page = { todoOrder: 'status' };
+  const code = [
+    lift(/^const PRIORITY_ORDER = .*$/m),
+    lift(/^function cardPriority\([\s\S]*?^}$/m),
+    lift(/^const priorityRank = [\s\S]*?^};$/m),
+    lift(/^function compareRanks\([\s\S]*?^}$/m),
+    lift(/^function compareTodos\([\s\S]*?^}$/m),
+    'compareTodos',
+  ].join('\n');
+  const compareTodos = vm.runInNewContext(code, page);
+  // Its ticket's priority, and one set by hand.
+  const todo = (title, createdAt, ticketRank, priority, own) => ({ title, createdAt, ticketRank, priority: own, tickets: priority ? [{ priority }] : [] });
+  const list = [
+    todo('By hand', 1, [0]),
+    todo('In progress', 2, [1, 0]),
+    todo('Urgent ticket', 3, [1, 1], 'urgent'),
+    todo('High', 4, [1, 0], 'high'),
+    todo('Urgent by hand', 5, [1, 2], 'low', 'urgent'),
+    todo('Older urgent', 0, [1, 2], 'urgent'),
+    todo('Low by hand', 6, [1, 0], 'urgent', 'low'),
+  ];
+  const sorted = (order) => {
+    page.todoOrder = order;
+    return [...list].sort(compareTodos).map((t) => t.title);
+  };
+  const urgent = ['Urgent ticket', 'Older urgent', 'Urgent by hand'];
+  assert.deepEqual(sorted('status'), [...urgent, 'By hand', 'In progress', 'High', 'Low by hand'], 'then by ticket status');
+  assert.deepEqual(sorted('created'), ['Older urgent', 'Urgent ticket', 'Urgent by hand', 'By hand', 'In progress', 'High', 'Low by hand'], 'each oldest first');
+  assert.deepEqual(sorted('priority'), [...urgent, 'High', 'Low by hand', 'By hand', 'In progress'], 'then by priority');
+});
+
 test('a to-do is linked to the tickets it was given, not its folder’s branch', async () => {
   const s = await standIn();
   // A tracker of its own, so nothing is known from the tests before.
@@ -301,7 +337,7 @@ test('a ticket pasted as a new to-do’s title fills it in, with its description
         trackerName: 'Jira',
       },
     });
-    assert.ok(s.asked.some((a) => a.url.endsWith('?fields=summary,status,assignee,description')), 'its description is asked for');
+    assert.ok(s.asked.some((a) => a.url.endsWith('?fields=summary,status,priority,assignee,description')), 'its description is asked for');
     assert.deepEqual(
       tickets.forTodo({ cwd: null, ticketRefs: tickets.parse(link) }).map((x) => x.key),
       ['ABC-1'],
