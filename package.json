@@ -35,7 +35,7 @@
     "check": "node server.js --once",
     "setup": "node scripts/gitflow.js setup",
     "setup-github": "node scripts/gitflow.js github",
-    "test": "node --test",
+    "test": "node scripts/run-tests.js",
     "build": "node scripts/build-release.js",
     "install-shortcut": "node scripts/install-shortcut.js",
     "uninstall-shortcut": "node scripts/install-shortcut.js --uninstall",
