@@ -86,12 +86,30 @@ const FILTER_STATUSES = { needs: tr('Needs you'), working: tr('Working'), shell:
 const filterStatus = (x) => (x.status === 'shell' ? 'shell' : status(x).group);
 // The ticket statuses a filter can pick: the dashboard's groups for them, or none.
 const FILTER_TICKETS = { todo: tr('To do'), progress: tr('In progress'), done: tr('Done'), closed: tr('Cancelled'), none: tr('No ticket') };
+// Whether a card has a ticket that's blocked, waiting on others, whatever its
+// status.
+const FILTER_BLOCKED = { blocked: tr('Blocked'), unblocked: tr('Not blocked') };
+const blockedState = (x) => ((x.tickets || []).some((t) => t.blocked) ? 'blocked' : 'unblocked');
 // A card's tickets' status: its least finished ticket's, so a card is done
 // only once all its tickets are. Cancelled counts as finished, without being done.
 const ticketStatus = (x) => {
   const cats = (x.tickets || []).map((t) => t.category);
   return cats.length ? ['todo', 'progress', 'done', 'closed'].find((c) => cats.includes(c)) || 'progress' : 'none';
 };
+// Priorities, most pressing first: a ticket's, in the dashboard's four, or
+// one set by hand on a to-do.
+const PRIORITIES = { urgent: tr('Urgent'), high: tr('High'), normal: tr('Normal'), low: tr('Low') };
+const PRIORITY_ORDER = ['urgent', 'high', 'normal', 'low'];
+// The priorities a filter can pick, or none.
+const FILTER_PRIORITIES = { ...PRIORITIES, none: tr('No priority') };
+// A card's priority: its to-do's, set by hand, else its most pressing
+// ticket's, or null.
+function cardPriority(x, isTodo) {
+  const own = isTodo ? x.priority : x.todo?.priority;
+  if (PRIORITY_ORDER.includes(own)) return own;
+  const ranks = (x.tickets || []).map((t) => PRIORITY_ORDER.indexOf(t.priority)).filter((r) => r !== -1);
+  return ranks.length ? PRIORITY_ORDER[Math.min(...ranks)] : null;
+}
 const MAX_FILTERS = 12;
 const PERMISSION_MODES = {
   bypassPermissions: tr('bypass'),
@@ -102,7 +120,24 @@ const PERMISSION_MODES = {
   'never-ask': tr('never asks'),
 };
 // Which app each session is, on its card and in the history.
-const APPS = { claude: 'Claude', codex: 'Codex', copilot: 'Copilot', opencode: 'OpenCode', cursor: 'Cursor', antigravity: 'Antigravity', zed: 'Zed', comfy: 'Comfy', localai: 'LocalAI', ollama: 'Ollama', lmstudio: 'LM Studio', llamacpp: 'llama.cpp' };
+// Herdbell is any other bell, whose own name is on its cards.
+const APPS = {
+  claude: 'Claude',
+  codex: 'Codex',
+  copilot: 'Copilot',
+  opencode: 'OpenCode',
+  cursor: 'Cursor',
+  antigravity: 'Antigravity',
+  'claude-vscode': 'Claude (VS Code)',
+  zed: 'Zed',
+  'herdbell-editor': 'Herdbell Editor',
+  herdbell: 'Herdbell',
+  comfy: 'Comfy',
+  localai: 'LocalAI',
+  ollama: 'Ollama',
+  lmstudio: 'LM Studio',
+  llamacpp: 'llama.cpp',
+};
 // Cards for things other than sessions: ComfyUI's jobs, LocalAI's models,
 // downloads and chats, and the other model servers' loaded models.
 const isItem = (a) => ['comfy', 'localai', 'ollama', 'lmstudio', 'llamacpp'].includes(a.app);
@@ -114,13 +149,19 @@ const APP_HINTS = {
   cursor: tr('A Cursor CLI session'),
   antigravity: tr('An Antigravity CLI session'),
   zed: tr("A thread in Zed's agent panel"),
+  'herdbell-editor': tr("A thread in Herdbell Editor's agent panel"),
+  herdbell: tr('A thread from an app that writes Herdbell status files'),
   comfy: tr('A ComfyUI job'),
   localai: tr('From LocalAI'),
   ollama: tr('From Ollama'),
   lmstudio: tr('From LM Studio'),
   llamacpp: tr("From llama.cpp's server"),
 };
-const appTag = (x) => el('span', { class: `app app-${x.app || 'claude'}`, title: APP_HINTS[x.app] || APP_HINTS.claude }, APPS[x.app] || APPS.claude);
+const appTag = (x) =>
+  el('span', { class: `app app-${x.app || 'claude'}`, title: APP_HINTS[x.app] || APP_HINTS.claude }, (x.app === 'herdbell' && x.bell) || APPS[x.app] || APPS.claude);
+// The apps whose sessions run inside an editor, by the name a card's
+// entrypoint gives them. Any other bell goes by its own.
+const EDITORS = { zed: 'Zed', 'herdbell-editor': 'Herdbell Editor' };
 // Which Claude account a Claude session is in, by its Claude Code folder's
 // name, once more than one folder is watched.
 function accountTag(x) {
@@ -272,8 +313,9 @@ const resumeCommand = (a) => `cd "${a.cwd}"; ${(RESUME[a.app] || RESUME.claude)(
 // same goes for Zed's threads, and the Claude Code and Codex sessions Zed runs.
 const inVsCode = (a) => a.app === 'copilot' && a.entrypoint === 'vscode';
 const inEditor = (a) => inVsCode(a) || a.app === 'zed' || a.editor === 'zed';
-// Zed's threads are reopened in Zed, not from a terminal.
-const resumable = (a) => a.app !== 'zed';
+// Zed's threads are reopened in Zed, not from a terminal, and a bell's
+// through its link.
+const resumable = (a) => !['zed', 'herdbell-editor', 'herdbell'].includes(a.app);
 
 function toast(message, isError) {
   const t = $('toast');
@@ -338,12 +380,19 @@ const post = (agent, action) => api(`/api/agents/${encodeURIComponent(agent.id)}
 // The server says whether this computer has a terminal it can drive. A Codex
 // session's window is known once its tab's title names it.
 // A background run, with `claude -p`, has no window.
-// Other apps' cards say which buttons they have.
+// Other apps' cards say which buttons they have. A bell's thread has those
+// its status file offers, which need no terminal.
+const canDo = (a, action) => (a.actions || []).includes(action);
 const canFocus = (a) =>
-  Boolean(snap?.terminals) && !a.background && Boolean(a.pid) && (a.actions ? a.actions.includes('focus') : !a.kind || a.kind === 'interactive');
+  a.bell
+    ? canDo(a, 'focus')
+    : Boolean(snap?.terminals) && !a.background && Boolean(a.pid) && (a.actions ? a.actions.includes('focus') : !a.kind || a.kind === 'interactive');
 // Codex and OpenCode take Catch up's prompt through their own services, so
 // they don't need the window; Claude's is typed into the window.
-const canCatchUp = (a) => !inEditor(a) &&(a.app === 'codex' || a.app === 'opencode' ? !a.kind || a.kind === 'interactive' : canFocus(a));
+const canCatchUp = (a) =>
+  a.bell ? canDo(a, 'catch-up') : !inEditor(a) && (a.app === 'codex' || a.app === 'opencode' ? !a.kind || a.kind === 'interactive' : canFocus(a));
+// A bell's Stop cancels the thread's turn, through its status file.
+const canStop = (a) => !a.bell || canDo(a, 'stop');
 // The app a to-do starts: its own choice, or the one Settings names.
 const todoApp = (t) => t.app || snap?.newSessionApp || 'claude';
 
@@ -372,10 +421,12 @@ async function catchUp(a, button) {
   try {
     const r = await post(a, 'catch-up');
     // A Codex session's window may not be known, which isn't worth a mention.
-    const where = r.raised || (a.app === 'codex' && !a.pid) ? '' : ` ${tr('Its window stayed in the background.')}`;
+    // A bell is sent the prompt without its window, and does with it what its
+    // agent does.
+    const where = r.raised || a.bell || (a.app === 'codex' && !a.pid) ? '' : ` ${tr('Its window stayed in the background.')}`;
     const name = displayName(a);
     const asked =
-      a.status !== 'busy'
+      a.status !== 'busy' || a.bell
         ? tr('Asked {name} to catch you up.', { name })
         : a.app === 'codex'
           ? tr('Queued for {name}. It will answer after its current turn.', { name })
@@ -392,8 +443,12 @@ async function catchUp(a, button) {
 // ---- groups ------------------------------------------------------------------
 
 // The server says which group each session and to-do is in, and whether it
-// was put there by hand (`placed`) or is there by its folder.
+// was put there by hand (`placed`), by a ticket (`byTicket`, its key) or by
+// its folder.
 const groupDef = (id) => (id && (snap?.groups || []).find((g) => g.id === id)) || null;
+
+// Whether any group goes by tickets, so following its folder again says so.
+const groupsByTicket = () => (snap?.groups || []).some((g) => g.trackers?.length || g.prefixes?.length);
 
 // The group button on a card. Without a group it reads "No group" and only
 // shows while the card is pointed at or focused.
@@ -402,7 +457,9 @@ function groupChip(x, cwd) {
   const title = g
     ? x.placed
       ? tr('In {group}, put there by hand. Click to change.', { group: g.name })
-      : tr('In {group}, by its folder. Click to change.', { group: g.name })
+      : x.byTicket
+        ? tr('In {group}, by its ticket {key}. Click to change.', { group: g.name, key: x.byTicket })
+        : tr('In {group}, by its folder. Click to change.', { group: g.name })
     : x.placed
       ? tr('In no group, put there by hand. Click to choose one.')
       : tr('In no group. Click to choose one.');
@@ -430,7 +487,8 @@ async function placeIn(x, group) {
   try {
     await api('/api/groups/place', { id: x.id, group });
     const g = groupDef(group);
-    toast(group === 'auto' ? tr('Following its folder again') : g ? tr('Moved to {group}', { group: g.name }) : tr('Moved out of its group'));
+    const following = groupsByTicket() ? tr('Following its tickets and folder again') : tr('Following its folder again');
+    toast(group === 'auto' ? following : g ? tr('Moved to {group}', { group: g.name }) : tr('Moved out of its group'));
   } catch (err) {
     toast(err.message, true);
   }
@@ -461,12 +519,14 @@ function openGroupMenu(x, cwd, button) {
   const name = el('input', { type: 'text', value: baseName(cwd), maxlength: '40', 'aria-label': tr('New group name'), autocomplete: 'off', spellcheck: 'false' });
   const create = async (e) => {
     e.preventDefault();
-    const g = { id: crypto.randomUUID(), name: name.value.trim(), color: freeColor(groups), folders: [cwd] };
+    const g = { id: crypto.randomUUID(), name: name.value.trim(), color: freeColor(groups), folders: [cwd], trackers: [], prefixes: [] };
     if (!g.name) return name.focus();
     try {
       await api('/api/groups', { groups: [...groups, g] });
       // Moved by hand before, it now follows its folder into the new group.
-      if (x.placed) await api('/api/groups/place', { id: x.id, group: 'auto' });
+      // In a group by its ticket, which its folder wouldn't change, it's put
+      // in the new one by hand.
+      if (x.placed || x.byTicket) await api('/api/groups/place', { id: x.id, group: x.byTicket ? g.id : 'auto' });
       close();
       toast(tr('Made {group} for {folder}', { group: g.name, folder: shortPath(cwd) }));
     } catch (err) {
@@ -477,7 +537,11 @@ function openGroupMenu(x, cwd, button) {
   const items = [
     ...groups.map((g) => item([el('span', { class: `dot g-${g.color}` }), g.name], x.group === g.id, choose(g.id))),
     item([el('span', { class: 'dot none' }), tr('No group')], !x.group, choose(null)),
-    x.placed ? item(tr('Follow its folder again'), null, choose('auto'), { title: tr('Go back to the group its folder is in') }) : null,
+    x.placed
+      ? groupsByTicket()
+        ? item(tr('Follow its tickets and folder again'), null, choose('auto'), { title: tr('Go back to the group its tickets or folder put it in') })
+        : item(tr('Follow its folder again'), null, choose('auto'), { title: tr('Go back to the group its folder is in') })
+      : null,
     el('hr'),
     cwd
       ? el(
@@ -517,8 +581,9 @@ const APP_ADDRESSES = [
 ];
 
 // The apps other than Claude that sessions can start in, once installed.
-const OTHER_APPS = ['codex', 'copilot', 'opencode', 'cursor', 'antigravity'];
-const appInstalled = (app) => app === 'claude' || Boolean(snap?.[`${app}Installed`]);
+const OTHER_APPS = ['claude-vscode', 'codex', 'copilot', 'opencode', 'cursor', 'antigravity'];
+// Each one's flag in the snapshot, such as claudeVscodeInstalled.
+const appInstalled = (app) => app === 'claude' || Boolean(snap?.[`${app.replace(/-(\w)/g, (m, c) => c.toUpperCase())}Installed`]);
 // One of them is installed, so there's an app to choose.
 const otherAppsInstalled = () => OTHER_APPS.some(appInstalled);
 
@@ -809,7 +874,7 @@ function actions(a) {
                 title: tr('Mark it complete and close it. A working session finishes its turn first.'),
               })
             : null,
-          btn(tr('Stop…'), () => confirmStop(a), 'btn-stop'),
+          canStop(a) ? btn(tr('Stop…'), () => confirmStop(a), 'btn-stop') : null,
         ),
   );
 }
@@ -895,7 +960,16 @@ function keepTicks(rows) {
 // The comment a ticket is offered: the session that did the work, what it
 // said last, and its pull requests. It goes to the ticket as written, so
 // it's in English, and can be changed before it's posted.
-const APP_NAMES = { claude: 'Claude Code', codex: 'Codex', copilot: 'GitHub Copilot', opencode: 'OpenCode', cursor: 'Cursor CLI', antigravity: 'Antigravity CLI', zed: "Zed's agent" };
+const APP_NAMES = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  copilot: 'GitHub Copilot',
+  opencode: 'OpenCode',
+  cursor: 'Cursor CLI',
+  antigravity: 'Antigravity CLI',
+  zed: "Zed's agent",
+  'herdbell-editor': 'Herdbell Editor',
+};
 function doneComment(a) {
   const said = (a.recap?.text || a.lastReply?.text || '').trim();
   const parts = [`Done in a ${APP_NAMES[a.app] || 'coding'} session (${displayName(a)})${said ? `: ${said}` : '.'}`];
@@ -1143,7 +1217,14 @@ function card(a) {
   if (a.background) {
     tags.push(el('span', { class: 'tag background', title: tr('Running in the background ({how}), with no window', { how: a.entrypoint }), text: tr('Background') }));
   }
-  else if (a.entrypoint && a.entrypoint !== 'cli') tags.push(el('span', { class: 'tag', text: a.entrypoint === 'zed' ? 'Zed' : a.entrypoint }));
+  // Claude Code or Codex run by an editor or a bell: its name, and the bell's
+  // version when it's one.
+  else if (a.entrypoint && a.entrypoint !== 'cli') {
+    const host = EDITORS[a.entrypoint] || a.entrypoint;
+    tags.push(el('span', { class: 'tag', title: a.bellVersion ? `${host} ${a.bellVersion}` : null, text: host }));
+  }
+  // The agent running a bell's thread, such as zed or claude-code.
+  if (a.agentName) tags.push(el('span', { class: 'tag', title: tr('Agent: {agent}', { agent: a.agentName }), text: a.agentName }));
   const perm = PERMISSION_MODES[a.permissionMode];
   if (perm) tags.push(el('span', { class: 'tag', title: tr('Permission mode: {mode}', { mode: a.permissionMode }), text: perm }));
   if (a.version) tags.push(el('span', { text: `v${a.version}` }));
@@ -1164,6 +1245,8 @@ function card(a) {
       { class: 'card-head' },
       el('span', { class: `badge s-${a.status}`, title: st.hint }, el('span', { class: 'dot' }), st.label),
       since(a.statusSince),
+      priorityTag(a, false),
+      blockedTag(a.tickets),
       el('span', { class: 'spacer' }),
       groupChip(a, a.cwd),
       appTag(a),
@@ -1206,14 +1289,58 @@ function card(a) {
 // name and number, without its owner.
 const ticketKey = (t) => (t.type === 'github' ? t.key.replace(/^[^/]+\//, '') : t.key);
 
+// A priority's mark: one to three bars, or ! for Urgent, as trackers draw them.
+function priorityIcon(priority) {
+  if (!PRIORITIES[priority]) return null;
+  return el('span', { class: `prio p-${priority}`, 'aria-hidden': 'true' }, priority === 'urgent' ? '!' : [el('i'), el('i'), el('i')]);
+}
+
+// A card's priority, at the top of a to-do's card and of its session's: the
+// one set by hand on its to-do, in the text's colour, else its most pressing
+// ticket's, whose chip has it too. Hovering says which.
+function priorityTag(x, isTodo) {
+  const priority = cardPriority(x, isTodo);
+  if (!priority) return null;
+  const own = isTodo ? x.priority : x.todo?.priority;
+  const ticket = PRIORITY_ORDER.includes(own) ? null : (x.tickets || []).find((t) => t.priority === priority);
+  const title = ticket ? tr('Priority: {priority}, from {ticket}', { priority: PRIORITIES[priority], ticket: ticketKey(ticket) }) : tr('Priority: {priority}, set by hand', { priority: PRIORITIES[priority] });
+  return el('span', { class: `prio-tag p-${priority}${ticket ? '' : ' by-hand'}`, title }, priorityIcon(priority), PRIORITIES[priority]);
+}
+
+// Why a ticket is blocked, waiting on others: the unfinished tickets that
+// block it, or GitHub's count of them, and its status if Settings → Tickets
+// ticks it as blocked. Empty if it isn't.
+function blockedReasons(t) {
+  if (!t.blocked) return [];
+  const reasons = [];
+  if (t.blockedBy?.length) reasons.push(tr('Blocked by {keys}', { keys: t.blockedBy.join(', ') }));
+  else if (t.blockers) reasons.push(trn(t.blockers, 'Blocked by {n} open issue', 'Blocked by {n} open issues'));
+  if (!t.blockers) reasons.push(tr('Blocked: Settings → Tickets ticks {status} as blocked', { status: t.status }));
+  return reasons;
+}
+
+const blockedMark = () => el('span', { class: 'blocked-mark', 'aria-hidden': 'true' });
+
+// At the top of a card whose tickets include one that's blocked, saying
+// which and why on hover.
+function blockedTag(list) {
+  const blocked = (list || []).filter((t) => t.blocked);
+  if (!blocked.length) return null;
+  const tip = [tr('Waiting on others'), ...blocked.map((t) => `${ticketKey(t)}: ${blockedReasons(t).join('; ')}`)].join('\n');
+  return el('span', { class: 'tag blocked', title: tip }, blockedMark(), tr('Blocked'));
+}
+
 // A ticket's chip: its key and status, with a dot in its status group's
-// colour, opening the ticket. Its title, assignee and tracker show on hover.
+// colour, its priority's mark and, if it's blocked, a no-entry mark, opening
+// the ticket. Its title, priority, assignee, tracker and what blocks it show
+// on hover.
 function ticketChip(t, remove) {
-  const tip = [t.title, t.assignee ? tr('Assigned to {name}', { name: t.assignee }) : null, t.trackerName].filter(Boolean).join('\n');
-  const label = [el('span', { class: 'ticket-dot' }), `${ticketKey(t)} · ${t.status}`];
+  const priority = t.priorityName || PRIORITIES[t.priority];
+  const tip = [t.title, ...blockedReasons(t), priority ? tr('Priority: {priority}', { priority }) : null, t.assignee ? tr('Assigned to {name}', { name: t.assignee }) : null, t.trackerName].filter(Boolean).join('\n');
+  const label = [el('span', { class: 'ticket-dot' }), priorityIcon(t.priority), t.blocked ? blockedMark() : null, `${ticketKey(t)} · ${t.status}`];
   return el(
     'span',
-    { class: `ticket t-${t.category}` },
+    { class: `ticket t-${t.category}${t.blocked ? ' blocked' : ''}` },
     t.url ? el('a', { href: t.url, target: '_blank', rel: 'noopener noreferrer', title: tip }, label) : el('span', { title: tip }, label),
     remove ? el('button', { type: 'button', class: 'ticket-x', title: tr('Take {key} off this card', { key: ticketKey(t) }), 'aria-label': tr('Take {key} off this card', { key: ticketKey(t) }), onclick: () => remove(t) }, '✕') : null,
   );
@@ -1314,6 +1441,9 @@ function editTodo(t) {
   for (const app of OTHER_APPS) $('todo-app').querySelector(`option[value="${app}"]`).hidden = !appInstalled(app);
   $('todo-app-default').textContent = tr('As in Settings ({app})', { app: APPS[snap?.newSessionApp] || APPS.claude });
   $('todo-app').value = t?.app || '';
+  // Left unset, its ticket's priority is its own.
+  $('todo-priority-default').textContent = snap?.trackerCount ? tr('From its ticket, if it has one') : tr('None');
+  $('todo-priority').value = t?.priority || '';
   // Its tickets, once there's a tracker to look them up in.
   $('todo-tickets-field').hidden = !snap?.trackerCount && !t?.ticketRefs?.length;
   $('todo-tickets').value = refsText(t?.ticketRefs);
@@ -1326,8 +1456,9 @@ function editTodo(t) {
 async function startTodo(t, button) {
   if (button) button.disabled = true;
   try {
-    await api(`/api/todos/${t.id}/start`);
-    toast(tr('Starting {app} in {folder}', { app: APPS[todoApp(t)], folder: shortPath(t.cwd || snap?.todoStartsIn || '') }));
+    const r = await api(`/api/todos/${t.id}/start`);
+    // Claude (VS Code) may say VS Code is on another account.
+    toast(r.note || tr('Starting {app} in {folder}', { app: APPS[todoApp(t)], folder: shortPath(t.cwd || snap?.todoStartsIn || '') }));
   } catch (err) {
     toast(err.message, true);
   } finally {
@@ -1395,6 +1526,8 @@ function todoCard(t) {
       { class: 'card-head' },
       el('span', { class: `badge s-todo${t.starting ? ' starting' : ''}` }, el('span', { class: 'dot' }), t.starting ? tr('Starting') : tr('To-do')),
       since(t.starting ? t.startedAt : t.createdAt),
+      priorityTag(t, true),
+      blockedTag(t.tickets),
       el('span', { class: 'spacer' }),
       groupChip(t, t.cwd || snap?.todoStartsIn),
       // The app it will start, once there's a choice.
@@ -1455,7 +1588,7 @@ $('todo-form').addEventListener('submit', async (e) => {
   const save = $('todo-save');
   save.disabled = true;
   try {
-    const body = { title: $('todo-title').value, notes: $('todo-notes').value, app: $('todo-app').value || null, tickets: $('todo-tickets').value };
+    const body = { title: $('todo-title').value, notes: $('todo-notes').value, app: $('todo-app').value || null, priority: $('todo-priority').value || null, tickets: $('todo-tickets').value };
     await api(editingTodo ? `/api/todos/${editingTodo.id}` : '/api/todos', body);
     $('todo-dialog').close();
     refresh();
@@ -1735,7 +1868,7 @@ function render() {
   const agents = snap.agents
     .filter((a) => !onMemoryCard(a) && inView(a))
     .sort((x, y) => status(x).rank - status(y).rank || x.startedAt - y.startedAt);
-  const todos = (snap.todos || []).filter(inView).sort((x, y) => x.createdAt - y.createdAt);
+  const todos = (snap.todos || []).filter(inView).sort(compareTodos);
   renderFilterTabs(agents, todos);
   // The tab's title counts every session that needs you, whatever's shown.
   const needsYou = snap.agents.filter((a) => a.status === 'waiting').length;
@@ -1875,18 +2008,24 @@ $('group-filter').addEventListener('change', (e) => {
 // ---- filters -------------------------------------------------------------------
 
 // The tabs across the top: All, then the filters kept on the server, in their
-// order, then the filters' menu. Each can pick statuses, apps, groups and
-// words; a list left empty matches any.
+// order, then the filters' menu. Each can pick statuses, apps, groups,
+// tickets' statuses, priorities and words; a list left empty matches any.
 const filterDef = (id) => (snap?.filters || []).find((f) => f.id === id) || null;
 
 // Whether a card shows under a filter, or under All (null). To-do cards have
-// no status, so they show under the filters that ask for them.
+// no status, so they show under the filters that ask for them: one with
+// tickets under Show to-dos, going by its tickets like any card, and one
+// written by hand under Manual to-dos, whatever tickets the filter picks.
 function matchesFilter(f, x, isTodo) {
   if (!f) return true;
-  if (isTodo ? !f.todos : f.statuses.length && !f.statuses.includes(filterStatus(x))) return false;
+  // Written by hand means saved with no ticket, not one still being looked up.
+  const manual = isTodo && !x.ticketRefs?.length;
+  if (isTodo ? !(manual ? f.manualTodos : f.todos) : f.statuses.length && !f.statuses.includes(filterStatus(x))) return false;
   if (f.apps.length && !f.apps.includes(x.app || 'claude')) return false;
   if (f.groups.length && !f.groups.includes(x.group || 'none')) return false;
-  if (f.tickets.length && !f.tickets.includes(ticketStatus(x))) return false;
+  if (f.tickets.length && !manual && !f.tickets.includes(ticketStatus(x))) return false;
+  if (f.blocked?.length && !manual && !f.blocked.includes(blockedState(x))) return false;
+  if (f.priorities?.length && !f.priorities.includes(cardPriority(x, isTodo) || 'none')) return false;
   if (f.text) {
     const words = [x.name, x.title, x.cwd, x.where].filter(Boolean).join(' ').toLowerCase();
     if (!f.text.toLowerCase().split(' ').every((w) => words.includes(w))) return false;
@@ -1904,8 +2043,11 @@ function describeFilter(f) {
     f.apps.length ? or(f.apps, (a) => APPS[a]) : null,
     f.groups.length ? tr('in {groups}', { groups: or(f.groups, (g) => (g === 'none' ? tr('no group') : groupDef(g)?.name)) }) : null,
     f.tickets.length ? tr('ticket: {statuses}', { statuses: or(f.tickets, (s) => FILTER_TICKETS[s]) }) : null,
+    f.blocked?.length ? or(f.blocked, (b) => FILTER_BLOCKED[b]) : null,
+    f.priorities?.length ? tr('priority: {priorities}', { priorities: or(f.priorities, (p) => FILTER_PRIORITIES[p]) }) : null,
     f.text ? `“${f.text}”` : null,
-    f.todos ? tr('and to-dos') : null,
+    // Both kinds of to-do are all of them.
+    f.todos && f.manualTodos ? tr('and to-dos') : f.todos ? tr('and to-dos with tickets') : f.manualTodos ? tr('and manual to-dos') : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -1919,8 +2061,9 @@ function chooseFilter(id) {
 
 // Each tab with how many cards it shows, amber when one of them needs you.
 function renderFilterTabs(agents, todos) {
-  // A filter that picks tickets' statuses waits for a tracker to read them from.
-  const filters = (snap.filters || []).filter((f) => !f.tickets.length || snap.trackerCount);
+  // A filter that picks tickets' statuses, or whether one is blocked, waits
+  // for a tracker to read them from.
+  const filters = (snap.filters || []).filter((f) => !(f.tickets.length || f.blocked?.length) || snap.trackerCount);
   if (filter !== 'all' && !filters.some((f) => f.id === filter)) filter = 'all';
   const nav = $('filters');
   const tabs = [{ id: 'all', name: tr('All') }, ...filters];
@@ -2033,8 +2176,11 @@ function filterFromForm() {
     apps: ticked('filter-apps'),
     groups: ticked('filter-groups'),
     tickets: ticked('filter-tickets'),
+    blocked: ticked('filter-blocked'),
+    priorities: ticked('filter-priorities'),
     text: $('filter-text').value.replace(/\s+/g, ' ').trim(),
     todos: $('filter-todos').checked,
+    manualTodos: $('filter-manual-todos').checked,
   };
 }
 
@@ -2064,8 +2210,13 @@ function editFilter(f) {
   // Tickets' statuses, once there's a tracker to read them from.
   $('filter-tickets-field').hidden = !snap?.trackerCount && !f?.tickets.length;
   filterChecks($('filter-tickets'), Object.entries(FILTER_TICKETS), f?.tickets || []);
+  $('filter-blocked-field').hidden = !snap?.trackerCount && !f?.blocked?.length;
+  filterChecks($('filter-blocked'), Object.entries(FILTER_BLOCKED), f?.blocked || []);
+  // Priorities can be set by hand, so they're there without a tracker.
+  filterChecks($('filter-priorities'), Object.entries(FILTER_PRIORITIES), f?.priorities || []);
   $('filter-text').value = f?.text || '';
   $('filter-todos').checked = !!f?.todos;
+  $('filter-manual-todos').checked = !!f?.manualTodos;
   showFilterCount();
   $('filter-dialog').showModal();
   $('filter-name').focus();
@@ -2626,8 +2777,10 @@ function confirmStop(a) {
   $('confirm-name').textContent = displayName(a);
   // Codex and OpenCode run the session in a background service: Stop
   // interrupts its turn there, then ends the app in its window, if that's known.
-  $('confirm-what').textContent =
-    a.app !== 'codex' && a.app !== 'opencode'
+  // A bell's Stop cancels its thread's turn, and the thread stays open.
+  $('confirm-what').textContent = a.bell
+    ? tr("This cancels its current turn, through {app}. What the turn hasn't finished is lost.", { app: EDITORS[a.bell] || a.bell })
+    : a.app !== 'codex' && a.app !== 'opencode'
       ? tr("This force-ends PID {pid} along with its shells and MCP servers. Anything the current turn hasn't saved is lost.", { pid: a.pid })
       : a.pid
         ? a.app === 'codex'
@@ -2635,13 +2788,15 @@ function confirmStop(a) {
           : tr("This interrupts its current turn and ends OpenCode in its window, PID {pid}. What the turn hasn't finished is lost.", { pid: a.pid })
         : tr("This interrupts its current turn. What the turn hasn't finished is lost. Its window isn't known, so close that yourself.");
   $('confirm-resume').textContent = resumeCommand(a);
+  $('confirm-reopen').hidden = $('confirm-resume').hidden = Boolean(a.bell);
   dialog.returnValue = '';
   dialog.onclose = async () => {
     if (dialog.returnValue !== 'stop') return;
     try {
       if (a.background) stoppedHere.add(a.id);
       const r = await post(a, 'stop');
-      toast(r.windowLeft ? tr('Interrupted {name}. Close its window to end it.', { name: displayName(a) }) : tr('Stopped {name}', { name: displayName(a) }));
+      const name = displayName(a);
+      toast(a.bell ? tr("Cancelled {name}'s turn", { name }) : r.windowLeft ? tr('Interrupted {name}. Close its window to end it.', { name }) : tr('Stopped {name}', { name }));
     } catch (err) {
       toast(err.message, true);
     }
@@ -2773,7 +2928,10 @@ async function loadRepos(refresh) {
     const excluded = repoData.excluded ? ` · ${tr('{n} hidden', { n: repoData.excluded })}` : '';
     $('repos-root').textContent = `${shortPath(repoData.root)} · ${trn(repoData.count, '{n} repo', '{n} repos')}${excluded}`;
     $('repos-root').title = excluded ? tr('Change what is hidden in Settings') : '';
-    $('repos-command').textContent = repoData.command;
+    // VS Code opens the repo with a Claude tab, not a terminal tab.
+    $('repos-foot').hidden = !repoData.command;
+    $('repos-vscode-foot').hidden = Boolean(repoData.command);
+    if (repoData.command) $('repos-command').textContent = repoData.command;
     // Claude or another app, once one is installed; it's the setting in Settings.
     $('repos-app').hidden = !otherAppsInstalled();
     showInstalledChoices('repos-app');
@@ -2790,9 +2948,9 @@ async function loadRepos(refresh) {
 async function openRepo(node, button) {
   button.disabled = true;
   try {
-    await api('/api/repos/open', { path: node.path });
+    const r = await api('/api/repos/open', { path: node.path });
     $('repos').close();
-    toast(tr('Opening {app} in {folder}', { app: APPS[repoData.app] || APPS.claude, folder: node.name }));
+    toast(r.note || tr('Opening {app} in {folder}', { app: APPS[repoData.app] || APPS.claude, folder: node.name }));
   } catch (err) {
     toast(err.message, true);
   } finally {
@@ -2808,6 +2966,7 @@ function openRepoPicker(todo, start) {
   repoPick = { todo, start };
   $('repos-title').textContent = tr('Choose a folder');
   $('repos-foot').hidden = true;
+  $('repos-vscode-foot').hidden = true;
   $('repos-pick-foot').hidden = false;
   $('repos-pick-foot').textContent = start ? tr('Click a repo to start “{title}” there.', { title: todo.title }) : tr('Click a repo to use it for “{title}”.', { title: todo.title });
   $('repos-filter').value = '';
@@ -2853,7 +3012,8 @@ $('repos').addEventListener('close', () => {
   if (!repoPick) return;
   repoPick = null;
   $('repos-title').textContent = tr('Repositories');
-  $('repos-foot').hidden = false;
+  $('repos-foot').hidden = !repoData?.command;
+  $('repos-vscode-foot').hidden = Boolean(repoData?.command);
   $('repos-pick-foot').hidden = true;
 });
 
@@ -2917,6 +3077,11 @@ function pastItem(s) {
   const meta = [];
   if (s.prompts) meta.push(trn(s.prompts, '{n} prompt', '{n} prompts'));
   if (s.model) meta.push(modelLabel(s));
+  // Resume opens a terminal tab, or a bell's thread through the link its
+  // status file last gave.
+  const resume = resumable(s)
+    ? snap?.terminals && tr('Open a terminal tab in its folder and continue the conversation')
+    : s.link && tr('Open it in {app}', { app: APPS[s.app] || s.app });
   return el(
     'li',
     { class: 'past' },
@@ -2944,13 +3109,7 @@ function pastItem(s) {
     el(
       'div',
       { class: 'past-actions' },
-      snap?.terminals && resumable(s)
-        ? el(
-            'button',
-            { type: 'button', class: 'btn btn-primary', title: tr('Open a terminal tab in its folder and continue the conversation'), onclick: (e) => resumePast(s, e.currentTarget) },
-            tr('Resume'),
-          )
-        : null,
+      resume ? el('button', { type: 'button', class: 'btn btn-primary', title: resume, onclick: (e) => resumePast(s, e.currentTarget) }, tr('Resume')) : null,
       resumable(s)
         ? el(
             'button',
@@ -3109,6 +3268,34 @@ languageSelect.addEventListener('change', (e) => {
     sessionStorage.setItem(LANGUAGE_KEY, 'changed');
   } catch {}
   location.reload();
+});
+
+// To-dos by their tickets' status, furthest along first; by priority, then
+// their tickets' status; or oldest first. Urgent ones come first whichever it
+// is. The server ranks each one's tickets (tickets.rank); the ranks are
+// compared item by item.
+let todoOrder = 'status';
+// Most pressing first, and those with no priority last.
+const priorityRank = (t) => {
+  const p = cardPriority(t, true);
+  return p ? PRIORITY_ORDER.indexOf(p) : PRIORITY_ORDER.length;
+};
+function compareRanks(a = [0], b = [0]) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] === b[i]) continue;
+    if (a[i] === undefined) return -1;
+    if (b[i] === undefined) return 1;
+    return typeof a[i] === 'string' ? String(a[i]).localeCompare(String(b[i])) : a[i] - b[i];
+  }
+  return 0;
+}
+function compareTodos(x, y) {
+  const urgent = (t) => (cardPriority(t, true) === 'urgent' ? 0 : 1);
+  return urgent(x) - urgent(y) || (todoOrder === 'priority' ? priorityRank(x) - priorityRank(y) : 0) || (todoOrder !== 'created' ? compareRanks(x.ticketRank, y.ticketRank) : 0) || x.createdAt - y.createdAt;
+}
+radioSetting('todo-order', ['status', 'priority', 'created'], (order) => {
+  todoOrder = order;
+  render();
 });
 
 // Fit lets each card grow to its content; the others make every card the same size.
@@ -3466,6 +3653,11 @@ function renderClaudeAccounts() {
   const select = $('claude-new');
   select.replaceChildren(...watched.map((p, i) => el('option', { value: i ? p : '', text: baseName(p) })));
   select.value = watched.slice(1).find((p) => same(p, s.newSessionClaude || '')) || '';
+  // The VS Code profile Claude (VS Code) opens folders in for that account.
+  $('claude-vscode-field').hidden = !snap?.claudeVscodeInstalled;
+  const profiles = s.vscodeProfiles || {};
+  const key = select.value ? Object.keys(profiles).find((p) => p && same(p, select.value)) : '';
+  $('claude-vscode-profile').value = profiles[key ?? ''] || '';
 }
 
 $('claude-add').addEventListener('keydown', noSubmit((input) => input.blur()));
@@ -3478,6 +3670,13 @@ $('claude-add').addEventListener('change', async (e) => {
   }
 });
 $('claude-new').addEventListener('change', (e) => saveServerSetting({ newSessionClaude: e.currentTarget.value }).then(() => loadRepos(false)));
+$('claude-vscode-profile').addEventListener('keydown', noSubmit((input) => input.blur()));
+$('claude-vscode-profile').addEventListener('change', (e) => {
+  const dir = $('claude-new').value;
+  const same = (a, b) => (snap?.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const profiles = Object.fromEntries(Object.entries(serverSettings?.vscodeProfiles || {}).filter(([p]) => (dir ? !p || !same(p, dir) : p)));
+  saveServerSetting({ vscodeProfiles: { ...profiles, [dir]: e.currentTarget.value } });
+});
 
 async function saveServerSetting(changes) {
   try {
@@ -3613,6 +3812,36 @@ function addGroupFolder(g, input) {
   changeGroup(g, { folders: [...g.folders, folder] }, `add:${g.id}`);
 }
 
+// A tracker's name adds every ticket in it. Anything else is key prefixes or
+// repositories, such as OPS or owner/repo, which the server checks.
+function addGroupTickets(g, input) {
+  const text = input.value.trim();
+  if (!text) return;
+  const t = trackerData?.trackers.find((x) => x.name.toLowerCase() === text.toLowerCase());
+  if (t) changeGroup(g, { trackers: [...g.trackers, t.id] }, `ticket:${g.id}`);
+  else changeGroup(g, { prefixes: [...g.prefixes, ...text.split(/[\s,]+/)] }, `ticket:${g.id}`);
+}
+
+// What a group's ticket rules show as: OPS-…, owner/repo#…, or every ticket
+// in a tracker.
+function groupTicketRules(g) {
+  const trackerName = (id) => trackerData?.trackers.find((t) => t.id === id)?.name;
+  return [
+    ...g.prefixes.map((p) => [p.includes('/') ? `${p}#…` : `${p}-…`, { prefixes: g.prefixes.filter((x) => x !== p) }]),
+    ...g.trackers.map((id) => [
+      !trackerData ? '…' : trackerName(id) ? tr('Every ticket in {tracker}', { tracker: trackerName(id) }) : tr('A tracker that was removed'),
+      { trackers: g.trackers.filter((x) => x !== id) },
+    ]),
+  ];
+}
+
+// The trackers and their key prefixes, as suggestions for a group's tickets.
+function renderTicketSuggestions() {
+  const list = trackerData?.trackers || [];
+  const values = [...new Set([...list.map((t) => t.name), ...list.flatMap((t) => t.prefixes)])];
+  $('group-tickets').replaceChildren(...values.map((value) => el('option', { value })));
+}
+
 // Asks for a second click, like a to-do's Delete.
 function deleteGroup(g, button) {
   if (!button.classList.contains('btn-danger')) {
@@ -3628,6 +3857,9 @@ function deleteGroup(g, button) {
 }
 
 function groupRow(g) {
+  const ticketRules = groupTicketRules(g);
+  // Tickets can be added once there's a tracker to look them up in.
+  const byTickets = Boolean(snap?.trackerCount);
   return el(
     'div',
     { class: `group-row g-${g.color}` },
@@ -3670,24 +3902,24 @@ function groupRow(g) {
         }),
       ),
     ),
-    g.folders.length
+    // Its folders, then the tickets that put a session in it.
+    g.folders.length || ticketRules.length
       ? el(
           'ul',
           { class: 'excluded group-folders' },
-          g.folders.map((f) =>
+          [...g.folders.map((f) => [shortPath(f), { folders: g.folders.filter((x) => x !== f) }, f]), ...ticketRules].map(([label, without, full]) =>
             el(
               'li',
               {},
-              el('span', { class: 'excluded-path', text: shortPath(f), title: f }),
-              el(
-                'button',
-                { type: 'button', class: 'icon-btn', title: tr('Remove'), 'aria-label': tr('Remove {folder}', { folder: shortPath(f) }), onclick: () => changeGroup(g, { folders: g.folders.filter((x) => x !== f) }) },
-                '✕',
-              ),
+              el('span', { class: 'excluded-path', text: label, title: full || label }),
+              el('button', { type: 'button', class: 'icon-btn', title: tr('Remove'), 'aria-label': tr('Remove {folder}', { folder: label }), onclick: () => changeGroup(g, without) }, '✕'),
             ),
           ),
         )
-      : el('p', { class: 'settings-help', text: tr('No folders yet, so only sessions moved here by hand are in it.') }),
+      : el('p', {
+          class: 'settings-help',
+          text: byTickets ? tr('No folders or tickets yet, so only sessions moved here by hand are in it.') : tr('No folders yet, so only sessions moved here by hand are in it.'),
+        }),
     el(
       'div',
       { class: 'group-add-folder' },
@@ -3703,6 +3935,23 @@ function groupRow(g) {
       }),
       el('button', { type: 'button', class: 'btn', onclick: (e) => addGroupFolder(g, e.currentTarget.previousElementSibling) }, tr('Add')),
     ),
+    byTickets
+      ? el(
+          'div',
+          { class: 'group-add-folder' },
+          el('input', {
+            type: 'text',
+            list: 'group-tickets',
+            placeholder: tr('Add tickets: a key prefix such as OPS, owner/repo, or pick a tracker'),
+            'aria-label': tr('Add tickets to {group}', { group: g.name }),
+            autocomplete: 'off',
+            spellcheck: 'false',
+            'data-focus': `ticket:${g.id}`,
+            onkeydown: noSubmit((input) => addGroupTickets(g, input)),
+          }),
+          el('button', { type: 'button', class: 'btn', onclick: (e) => addGroupTickets(g, e.currentTarget.previousElementSibling) }, tr('Add')),
+        )
+      : null,
   );
 }
 
@@ -3725,7 +3974,7 @@ function renderFolderSuggestions() {
 
 $('group-add').addEventListener('click', () => {
   const groups = editedGroups();
-  const g = { id: crypto.randomUUID(), name: tr('Group {n}', { n: groups.length + 1 }), color: freeColor(groups), folders: [] };
+  const g = { id: crypto.randomUUID(), name: tr('Group {n}', { n: groups.length + 1 }), color: freeColor(groups), folders: [], trackers: [], prefixes: [] };
   saveGroups([...groups, g], `name:${g.id}`);
   $('group-editor').querySelector(`[data-focus="name:${g.id}"]`)?.select();
 });
@@ -3780,9 +4029,13 @@ $('settings-nav').addEventListener('keydown', (e) => {
 // The ticket trackers, without their tokens, and how secrets are kept on this
 // computer. Loaded each time Settings opens.
 let trackerData = null;
+let trackersNamed = null;
 // What each tracker's last Test said, by its ID.
 const trackerTests = new Map();
 let editingTracker = null;
+// The statuses the tracker being edited could import from, as it listed
+// them, or null until it has.
+let trackerStatuses = null;
 // Whether Import now is running.
 let importing = false;
 
@@ -3851,6 +4104,14 @@ function renderTrackers() {
   $('ticket-import').hidden = !trackerData.trackers.some((t) => t.import);
   $('import-now').disabled = importing;
   $('import-now').textContent = importing ? tr('Importing…') : tr('Import now');
+  // Groups name their trackers and suggest them, so they're redrawn when the
+  // trackers change, and not as each is tested.
+  const named = JSON.stringify(trackerData.trackers.map((t) => [t.id, t.name, t.prefixes]));
+  if (named !== trackersNamed) {
+    trackersNamed = named;
+    renderGroupEditor();
+    renderTicketSuggestions();
+  }
   const s = trackerData.secrets;
   const notes = [s.state === 'failed' ? tr("Secrets can't be saved on this computer: {problem}", { problem: tr(s.problem) }) : SECRETS_KEPT[s.protection] || tr('Tokens and trackers are saved encrypted.')];
   if (s.unreadable?.length) notes.push(tr('Some were encrypted by another user or on another computer, so they count as unset here. Enter them again.'));
@@ -3893,6 +4154,8 @@ async function removeTracker(t, button) {
   try {
     trackerData = await api('/api/tickets/trackers/remove', { id: t.id });
     trackerTests.delete(t.id);
+    // The server took it out of the groups that listed it.
+    groupsDraft = editedGroups().map((g) => ({ ...g, trackers: g.trackers.filter((id) => id !== t.id) }));
     renderTrackers();
   } catch (err) {
     toast(err.message, true);
@@ -3914,11 +4177,68 @@ function openTrackerDialog(t = null) {
   $('tracker-prefixes').value = (t?.prefixes || []).join(', ');
   $('tracker-import').checked = Boolean(t?.import);
   $('tracker-import-folder').value = shortPath(t?.importFolder || '');
+  $('tracker-min-priority').value = t?.minPriority || '';
   // Left empty, they start where other to-dos do.
   $('tracker-import-folder').placeholder = shortPath(serverSettings?.todoStartFolder || repoData?.root || '');
+  trackerStatuses = null;
+  $('tracker-statuses').replaceChildren();
+  $('tracker-blocked').replaceChildren();
   showTrackerFields();
   $('tracker-dialog').showModal();
   $('tracker-name').focus();
+  if (t && t.type !== 'github') loadTrackerStatuses(t);
+}
+
+// Asks a saved tracker for its statuses, and ticks each one it imports from,
+// all of them unless some were unticked before, and each its tickets are
+// blocked in.
+async function loadTrackerStatuses(t) {
+  const notes = (text) => {
+    $('tracker-statuses-note').textContent = text;
+    $('tracker-blocked-note').textContent = text;
+  };
+  notes(tr('Asking it for its statuses…'));
+  try {
+    const r = await api('/api/tickets/trackers/statuses', { id: t.id });
+    if (editingTracker !== t) return;
+    trackerStatuses = r.statuses;
+    const options = r.statuses.map((s) => [s.name, s.name]);
+    filterChecks(
+      $('tracker-statuses'),
+      options,
+      r.statuses.map((s) => s.name).filter((name) => !t.skipStatuses.includes(name)),
+    );
+    filterChecks($('tracker-blocked'), options, t.blockedStatuses || []);
+    if (!r.statuses.length) return notes(tr('It has no statuses to choose from.'));
+    $('tracker-statuses-note').textContent = tr("Tickets in a status you untick aren't imported, and to-dos already imported from one, not yet started, are hidden. Once a ticket moves to a ticked status, its to-do comes in or shows again.");
+    $('tracker-blocked-note').textContent = tr('A card whose ticket is in a ticked status says Blocked, as does one whose ticket another unfinished ticket blocks.');
+  } catch (err) {
+    if (editingTracker !== t) return;
+    notes(tr("Couldn't list its statuses: {problem}", { problem: err.message }));
+  }
+}
+
+// The statuses to leave out: those unticked, and any left out before that the
+// tracker didn't list this time. Until it's listed them, what was saved.
+function skippedStatuses() {
+  const before = editingTracker?.skipStatuses || [];
+  if (!trackerStatuses) return before;
+  const listed = trackerStatuses.map((s) => s.name);
+  const unticked = [...$('tracker-statuses').querySelectorAll('input:not(:checked)')].map((i) => i.value);
+  return [...unticked, ...before.filter((name) => !listed.includes(name))];
+}
+
+// The statuses its tickets are blocked in: those ticked, and any ticked
+// before that the tracker didn't list this time. Until it's listed them,
+// what was saved; a new tracker gets its type's own, Zendesk's Pending and
+// On-hold.
+function blockedStatusNames() {
+  if (!editingTracker) return undefined;
+  const before = editingTracker.blockedStatuses || [];
+  if (!trackerStatuses) return before;
+  const listed = trackerStatuses.map((s) => s.name);
+  const ticked = [...$('tracker-blocked').querySelectorAll('input:checked')].map((i) => i.value);
+  return [...ticked, ...before.filter((name) => !listed.includes(name))];
 }
 
 // Only the fields the chosen type uses.
@@ -3934,6 +4254,14 @@ function showTrackerFields() {
   $('tracker-prefixes-field').hidden = type === 'github';
   $('tracker-help').textContent = TRACKER_HELP[type];
   $('tracker-import-folder-field').hidden = !$('tracker-import').checked;
+  $('tracker-priority-field').hidden = !$('tracker-import').checked;
+  // GitHub imports open issues, so there's no status to leave out. A new
+  // tracker lists its statuses once it's saved and signed in.
+  $('tracker-statuses-field').hidden = !$('tracker-import').checked || type === 'github';
+  if (!editingTracker) $('tracker-statuses-note').textContent = tr('Save it, then edit it to choose which statuses it imports from.');
+  // GitHub's issues are blocked only by other issues.
+  $('tracker-blocked-field').hidden = type === 'github';
+  if (!editingTracker) $('tracker-blocked-note').textContent = tr('Save it, then edit it to choose which statuses its tickets are blocked in.');
 }
 $('tracker-type').addEventListener('change', showTrackerFields);
 $('tracker-auth').addEventListener('change', showTrackerFields);
@@ -3954,6 +4282,9 @@ $('tracker-form').addEventListener('submit', async (e) => {
     prefixes: $('tracker-prefixes').value.split(/[\s,]+/).filter(Boolean),
     import: $('tracker-import').checked,
     importFolder: $('tracker-import-folder').value,
+    skipStatuses: $('tracker-type').value === 'github' ? [] : skippedStatuses(),
+    minPriority: $('tracker-min-priority').value,
+    blockedStatuses: $('tracker-type').value === 'github' ? [] : blockedStatusNames(),
     // Left empty while editing, the saved token is kept.
     ...(token || !editingTracker ? { token } : {}),
   };

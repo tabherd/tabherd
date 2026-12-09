@@ -18,7 +18,7 @@ The repository follows gitflow:
 
 ### What enforces it
 
-- **On GitHub:** rulesets (`.github/rulesets`) stop direct pushes, force-pushes and deletion on `main` and `develop`. Before a pull request merges, the CI and Gitflow checks have to pass, and someone in `.github/CODEOWNERS` has to approve it (see [Reviews](#reviews)). The admin can skip waiting for CI and the review (see [The admin's fast path](#the-admins-fast-path)). The Gitflow check (`.github/workflows/gitflow.yml`) refuses a pull request from the wrong kind of branch. A pull request from a release or hotfix into `main` also has to set that version in `package.json` and have a section for it in `CHANGELOG.md`. Release tags can't be moved or deleted, and the release workflow only builds tags that are on `main`.
+- **On GitHub:** rulesets (`.github/rulesets`) stop direct pushes, force-pushes and deletion on `main` and `develop`. Before a pull request merges, the CI and Gitflow checks have to pass, and someone in `.github/CODEOWNERS` has to approve it (see [Reviews](#reviews)). The admin can skip waiting for CI and the review (see [The admin's fast path](#the-admins-fast-path)). CI's macOS checks run in one job, as GitHub's macOS runners are scarce and it cancels a job it finds none for within 15 minutes. When that happens to a pull request, CI's *All checks passed* lets it through with a warning that macOS wasn't checked; re-run the macOS job to check it. A macOS job that fails or times out still holds it, and so does one with no runner on `main` or `develop`. The Gitflow check (`.github/workflows/gitflow.yml`) refuses a pull request from the wrong kind of branch. A pull request from a release or hotfix into `main` also has to set that version in `package.json` and have a section for it in `CHANGELOG.md`. Release tags can't be moved or deleted, and the release workflow only builds tags that are on `main`.
 - **On your computer:** git hooks catch the same mistakes before you push. Turn them on once after cloning:
 
   ```
@@ -134,7 +134,7 @@ Tabherd lives in the `tabherd` organization, with its Homebrew tap (`tabherd/hom
 
 The npm workflow (`.github/workflows/npm.yml`) publishes with npm's [trusted publishing](https://docs.npmjs.com/trusted-publishers): npm trusts the workflow itself, so there's no npm token in GitHub. It runs in the `release` environment, which only version tags can use, and only once a code owner approves the run (see [Setting up the GitHub repository](#setting-up-the-github-repository)). To set it up, once, on [npmjs.com](https://www.npmjs.com/package/tabherd) as the package's owner:
 
-1. In the package's **Settings**, under **Trusted Publisher**, choose **GitHub Actions** and enter the organization `tabherd`, the repository `tabherd`, the workflow `npm.yml` and the environment `release`.
+1. In the package's **Settings**, under **Trusted Publisher**, choose **GitHub Actions** and enter the organization `tabherd`, the repository `tabherd`, the workflow `npm.yml` and the environment `release`. Allow **npm publish** as well as **npm stage publish**. One made since September 2026 allows only staging unless you tick it, and the workflow publishes directly, so npm would refuse with *403 OIDC permission denied*.
 2. Under **Publishing access**, choose *Require two-factor authentication and disallow tokens*. The workflow can still publish; a token can't.
 
 Until it's set up, the workflow fails when a release is published, and nothing reaches npm.

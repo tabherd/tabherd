@@ -32,7 +32,7 @@ The header is the window's title bar: drag it to move the window, double-click i
 
 > **Until the macOS app is signed by Apple,** it's signed ad hoc, so macOS asks before opening it the first time, and again for each new version you download; see [Warnings when downloading and installing](#warnings-when-downloading-and-installing). **When the first signed version is out, update to it.** From then on, macOS opens it without asking. Its release notes will say it's signed.
 
-**Without the app,** the dashboard opens in your browser. With [Homebrew](https://brew.sh):
+**Without the app,** the dashboard opens in a window of its own on macOS too, and in your browser on Linux; see below. With [Homebrew](https://brew.sh):
 
 ```
 brew install tabherd/tap/tabherd
@@ -48,7 +48,10 @@ Or from a download:
 
 **Intel Macs:** the `macos-x64` download won't be supported forever. We'll try to keep it updated until the official cutoff in 2029, but support may end sooner if it becomes too much for the team to keep up. The macOS desktop app is for Apple silicon only.
 
-`tabherd` starts the dashboard server in the background if it isn't running, then opens the dashboard: as an app window, with no tabs or address bar, if Chrome, Edge, Brave, Chromium or Vivaldi is installed, otherwise in your browser.
+`tabherd` starts the dashboard server in the background if it isn't running, then opens the dashboard:
+
+- **On macOS,** in a window of its own, never a browser. With the desktop app installed, it's the app. Otherwise, the first time, Tabherd makes a small app for its window, `~/.tabherd/Tabherd.app`, with tools every Mac has, so Intel Macs get it too. It shows the dashboard in macOS's own web view, as the desktop app does, with the system's title bar. Links open in your browser, sound plays without a click, the pin in the header keeps the window on top, and running `tabherd` again brings the window forward. Closing it leaves the server running until it stops by itself. If the window can't open, the dashboard opens in your browser, and `~/.tabherd/window.log` says why.
+- **On Linux,** as an app window, with no tabs or address bar, if Chrome, Edge, Brave, Chromium or Vivaldi is installed, otherwise in your browser.
 
 ### With npm
 
@@ -65,7 +68,7 @@ npm install -g tabherd
 tabherd
 ```
 
-This `tabherd` starts the dashboard server in that terminal and opens the dashboard, as above; Ctrl+C stops it. If the dashboard is already running, it opens that one instead. Betas are under `next`: `npx tabherd@next`. There's no desktop app window or applications menu entry this way.
+This `tabherd` starts the dashboard server in that terminal and opens the dashboard, as above; Ctrl+C stops it. If the dashboard is already running, it opens that one instead. Betas are under `next`: `npx tabherd@next`. On macOS the dashboard opens in a window of its own, as above; elsewhere it opens in a browser. There's no applications menu entry this way.
 
 ### Warnings when downloading and installing
 
@@ -176,15 +179,17 @@ The first time a browser opens the dashboard, a short tour points out each part 
 
 A card across the top, **Memory and models**, shows the computer's memory in use against what it has, and each NVIDIA graphics card's, from `nvidia-smi` when it's there. Under them it lists the models loaded in ComfyUI, LocalAI, Ollama, LM Studio and llama.cpp, each with the memory it takes and **Unload** where the app allows it. Where the app doesn't say what a model takes, as ComfyUI, LM Studio and llama.cpp don't, it's the model's size, marked ≈, as that's about what it takes; where some of an Ollama model is in the computer's memory rather than graphics memory, the line says how much is on the GPU. The line above the models, with how many there are and what they take together, closes the list and opens it again, which the browser remembers. It shows whatever the filter. Settings → Appearance → *Keep it in view* keeps it under the header while the cards below it scroll, with a long list of models scrolling inside it. *Memory and models* turns it off, and each loaded model then gets a card of its own, shown under All.
 
-The tabs in the header filter the cards. **All** shows everything. The others are yours to change, and start as **Todo** (*Needs you* and *Idle*, with the to-do cards: everything whose turn it is), **Needs you**, **Working**, **Idle** and **Ticket done**. Ticket done shows the sessions whose [tickets](#tickets) are all done or cancelled, whatever the session is doing, so work that's finished but still open stands out. It shows once Settings → Tickets has a tracker. *Queued* counts as Working, and so does *Shell running* on the Working tab, though a filter can pick Shell running on its own. Each tab counts its cards, in amber when one of them needs you.
+The tabs in the header filter the cards. **All** shows everything. The others are yours to change, and start as **Todo** (*Needs you* and *Idle*, with the to-do cards: everything whose turn it is), **Needs you**, **Working**, **Idle**, **Ticket done** and **Blocked**. Ticket done shows the sessions whose [tickets](#tickets) are all done or cancelled, whatever the session is doing, so work that's finished but still open stands out. Blocked shows the sessions and to-dos with a ticket that's [blocked](#tickets), waiting on others. They show once Settings → Tickets has a tracker, and filters saved before Blocked get it once, if there's room. *Queued* counts as Working, and so does *Shell running* on the Working tab, though a filter can pick Shell running on its own. Each tab counts its cards, in amber when one of them needs you.
 
-- **Make one** from the **⋯** menu after the tabs, with **New filter…**. A filter picks statuses, apps, groups and tickets, and words that must be in the card's name or folder. A row with nothing ticked matches any. To-dos have no status, so a filter shows them only when *Show to-dos* is ticked, and then only those from its apps, in its groups, with its tickets and with its words.
+- **Make one** from the **⋯** menu after the tabs, with **New filter…**. A filter picks statuses, apps, groups, tickets and priorities, and words that must be in the card's name or folder. A row with nothing ticked matches any. To-dos have no status, so a filter shows them only when it asks for them, and then only those from its apps, in its groups and with its words. *Show to-dos* shows those with tickets, if their tickets match too. *Manual to-dos* shows those written by hand, with no ticket, whatever tickets the filter picks. Filters saved before *Manual to-dos* get it wherever they showed to-dos.
 - **Tickets** in a filter are the card's tickets' status: *To do*, *In progress*, *Done*, *Cancelled* (closed without being done), or *No ticket*. A card with several tickets goes by its least finished one, so it's *Done* only once every ticket is done or cancelled. A filter that picks tickets shows once Settings → Tickets has a tracker.
+- **Waiting on others** in a filter is whether any of the card's tickets is [blocked](#tickets): *Blocked* or *Not blocked*, whatever the tickets' status. A card with no ticket isn't blocked. Tick *Not blocked* with a filter's other choices to leave out what's waiting on others. Like tickets, it doesn't apply to to-dos written by hand.
+- **Priority** in a filter is the card's priority: *Urgent*, *High*, *Normal*, *Low*, or *No priority*. A to-do's is the one set on it, or else its most pressing ticket's, and a session's is its to-do's, or else its tickets'. It applies to to-dos written by hand too, which can have one set.
 - **Change or delete one**: the same menu's **Edit** changes the tab you're on, and **Edit filters…** opens Settings → **Filters**, which lists them all to change, delete or move up and down the tabs, and has **Restore the usual filters** to put back the five above.
 
 Filters are saved in `~/.tabherd/filters.json`, for every browser. The tab you're on is remembered in the browser.
 
-Each card says which app the session is: **Claude**, **Codex**, **Copilot**, **OpenCode**, **Cursor**, **Antigravity** or **Zed**, or another app such as [ComfyUI](#comfyui-and-localai). Once an app other than Claude has something on the dashboard, a list beside the filters shows only one app's sessions, and once there are [groups](#groups), another shows one group, or the sessions in none. The counts on the filters follow both lists, and both are remembered in the browser.
+Each card says which app the session is: **Claude**, **Codex**, **Copilot**, **OpenCode**, **Cursor**, **Antigravity**, **Zed** or **Herdbell Editor**, or another app such as [ComfyUI](#comfyui-and-localai) or a [bell](#herdbell). Once an app other than Claude has something on the dashboard, a list beside the filters shows only one app's sessions, and once there are [groups](#groups), another shows one group, or the sessions in none. The counts on the filters follow both lists, and both are remembered in the browser.
 
 ## Codex
 
@@ -266,7 +271,20 @@ Zed doesn't save what a thread is doing, so its cards show what can be pieced to
 - **History:** closed threads are listed, from `threads.db`. They're reopened in Zed, from its agent panel's history, so they have no Resume.
 - **Claude Code and Codex in Zed:** Zed's agent can run Claude Code, through the Agent SDK, and Codex. Their sessions get Claude's and Codex's own cards, tagged **Zed**, with only Go to window, as Zed runs them. A Claude session Zed runs keeps saying it's working after its turn ends, so its card goes by its transcript instead.
 
-[docs/herdbell.md](docs/herdbell.md) has the plan for [Herdbell](https://github.com/tabherd/herdbell) and Herdbell Editor, a build of Zed that tells the dashboard exactly what each thread is doing.
+[Herdbell Editor](#herdbell), a build of Zed, tells the dashboard exactly what each thread is doing.
+
+## Herdbell
+
+[Herdbell](https://github.com/tabherd/herdbell) is a small format for saying what coding agents are doing. A program that runs agents, or a plugin inside one, is a bell: it writes a status file for each of its threads, in `~/.herdbell/status/<bell>/` (or `$HERDBELL_HOME/status/<bell>/`), and says in it how to go to the thread, send it a prompt or cancel its turn. The dashboard reads every bell's files, so it shows each thread exactly, with nothing to set up. The first bell is [Herdbell Editor](https://github.com/tabherd/herdbell-editor), Zed with the changes that make it one.
+
+- **Which threads have cards:** each one with a status file, while the program that wrote it is running. Where the file says when that program started, it must have started then, or its process ID now belongs to another program. A file that can't be read, or has a version of the format or a state the dashboard doesn't know, is left out.
+- **Cards:** marked **Herdbell Editor**, or with the bell's own name, with the thread's title and folder, the agent running it, the bell's version, and how long it's been in its state.
+- **Status:** exact. *Working* while a turn runs; *Needs you* while it waits for your approval, with the tool and what it wants to do, or for your answer, and after a turn that failed, with its error; otherwise *Idle*, after a cancelled turn too.
+- **Actions:** only those the bell's file offers. **Go to window** opens the thread through the bell's link. **Catch up** sends it the catch-up prompt, and **Stop** cancels its turn, by running the bell's own commands; the thread stays open. **Complete** and Save and close don't take them.
+- **Herdbell Editor:** its threads' model, last prompt and reply, and tools come from `threads.db` in its data folder (`~/Library/Application Support/Herdbell Editor` on macOS, `~/.local/share/herdbell-editor` on Linux, `%LOCALAPPDATA%\Herdbell Editor` on Windows), read as Zed's is. Closed threads are in History, and **Resume** opens one again through the last link its file gave, which starts Herdbell Editor if it isn't running.
+- **Claude Code and Codex in a bell:** where a bell names a thread by the session's own ID, that session's own card takes the bell's status and actions, tagged with the bell.
+
+[docs/herdbell.md](docs/herdbell.md) has more on how Tabherd reads Herdbell.
 
 ## ComfyUI and LocalAI
 
@@ -305,19 +323,24 @@ A chat, agent job or download that fails keeps its card, as needing you, until y
 Groups gather sessions by project, client or anything else, each with a name and a colour. Make them in Settings → **Groups**, or from a card: its group button, which reads *No group* while the card is pointed at, has **New group for** the card's folder.
 
 - **By folder.** A group has folders, and a session or to-do in one of them, or in a folder inside it, is in that group. If several groups' folders hold it, the nearest folder wins. New sessions there join with nothing to do. A to-do without a folder goes by the folder it will start in.
-- **By hand.** The group button on a card moves that session or to-do to another group, or to none. It stays there, kept by its session ID so it's still there when resumed, until **Follow its folder again**. A to-do moved by hand passes its group on to the session it starts.
+- **By ticket.** Once there's a tracker in Settings → [Tickets](#tickets), a group can list tickets too: every ticket in a tracker, those with a key prefix such as `OPS`, or a GitHub repository's, as `owner/repo`. A session or to-do linked to one of them is in that group, whatever its folder, as soon as the ticket's been looked up. If its tickets match more than one group, its first ticket that matches decides, with a prefix or repository ahead of a whole tracker. Removing a tracker takes it out of the groups.
+- **By hand.** The group button on a card moves that session or to-do to another group, or to none. It stays there, kept by its session ID so it's still there when resumed, until **Follow its folder again** (*Follow its tickets and folder again* once groups list tickets). A to-do moved by hand passes its group on to the session it starts.
 - **On the card.** The group's colour runs along the top of the card, and its name is on the button. The left edge still shows the status. History shows each session's group, and the repo menu marks a group's folders with a dot in its colour.
 - **Sections.** Settings → Groups → **Sections by group** puts each group's cards under its name, in the order the groups are listed, with the sessions in no group last. Clicking a section's name closes it, hiding its cards, and clicking again opens it. A closed section still shows how many cards it has, and how many of its sessions need you. The browser remembers which are closed.
 
-The colours are a set of eight, each tuned for light and dark and kept apart from the status colours. In Settings, a group's folder box suggests the folders and repos from the repo menu, and takes any full path, with `~` for your home folder. Groups are saved in `~/.tabherd/groups.json`, for every browser.
+The colours are a set of eight, each tuned for light and dark and kept apart from the status colours. In Settings, a group's folder box suggests the folders and repos from the repo menu, and takes any full path, with `~` for your home folder. Its tickets box suggests your trackers and their key prefixes, and takes several prefixes at once, as `OPS, INFRA`. Groups are saved in `~/.tabherd/groups.json`, for every browser.
 
 ## To-dos
 
-**+ To-do** in the header adds a card with a title and notes, for work you want to give Claude later. To-do cards sit at the top of the grid, with a dashed border, and count under All and Todo. Ctrl+Enter saves from the notes box.
+**+ To-do** in the header adds a card with a title and notes, for work you want to give Claude later. To-do cards sit at the top of the grid, with a dashed border, and count under All and Todo. They're sorted by their tickets' status: to-dos without a ticket first, then those whose ticket is in progress, to do, and done, each furthest along first. A Linear ticket goes by its state's place in its team's workflow, so *Ready for QA* comes before *In Review*, and *Todo* before *Backlog* and *Triage*; other trackers' tickets go by their group, then by status name. A to-do with several tickets goes by its least finished one. Settings → Appearance → *To-do order* switches to *By priority* or *Oldest first*. Ctrl+Enter saves from the notes box.
+
+**Priority:** a to-do's is its ticket's, or the one its dialog's *Priority* sets: *Urgent*, *High*, *Normal* or *Low*. One set by hand wins over its ticket's and stays with the session it starts. A to-do's card, and its session's, shows its priority at the top: one set by hand in darker text, or else its most pressing ticket's, which hovering names. Without one, a to-do with several tickets goes by its most pressing. Urgent to-dos come first in every order, then the rest as *To-do order* says. *By priority* puts Urgent first and to-dos with no priority last, each priority by ticket status, then oldest first. See [Tickets](#tickets) for where tickets' priorities come from.
 
 With a tracker in Settings → Tickets, pasting a ticket's link or key as a new to-do's title fills it in from the ticket: the ticket's title, its description as the notes if they're empty, and the ticket in *Tickets*, so the session starts linked to it. The line under the title says which ticket it came from, or why it couldn't. Jira Cloud's descriptions come as text, with lists, links and code kept. See [Tickets](#tickets). A tracker can also bring in every ticket assigned to you as a to-do, and new ones as they come; see [Importing to-dos](#importing-to-dos).
 
 **Start** opens Claude in the to-do's folder, in your terminal, running `claude --session-id <new id> --name "<the to-do's title>"`, so the session is named after the to-do in its tab's title and Claude's session list. Once another app is installed, the to-do's **Start with** chooses Claude, Codex, Copilot, OpenCode, Cursor or Antigravity, or leaves it to Settings; see [Codex](#codex), [GitHub Copilot](#github-copilot), [OpenCode](#opencode), [Cursor CLI](#cursor-cli) and [Antigravity CLI](#antigravity-cli). A to-do doesn't need a folder: without one, it starts in Settings → To-dos → **Start in**, your repos folder unless you set another, where Claude can make a new project. The card says where it will start.
+
+**Claude in VS Code**: with VS Code and its Claude Code extension installed, *Claude (VS Code)* is a choice wherever an app is: Settings → New sessions, the repo menu and a to-do's **Start with**. In place of a terminal tab, VS Code opens the folder (its window, if it has one), and the extension opens a Claude tab there with the to-do's title and notes filled in, for you to send. The extension picks the session's ID, so the to-do is linked to the first session VS Code starts in its folder within half an hour. The extension signs in with the Claude account in VS Code's environment, so when VS Code isn't open, the dashboard starts it with the account Settings → Claude accounts chooses for new sessions. When VS Code is already open, it keeps the account it started with, and the dashboard says so. To use an account even then, make a VS Code profile whose settings set `CLAUDE_CONFIG_DIR` in `claudeCode.environmentVariables`, install the Claude Code extension in it, and name the profile under Settings → Claude accounts → *Its VS Code profile*: folders then open in that profile. Copilot isn't offered: VS Code's own Copilot chats don't get cards.
 
 **Choose folder** picks one first, from where Settings → To-dos says:
 
@@ -336,9 +359,9 @@ The gear button in the header opens Settings, one section at a time, picked from
 
 **Claude accounts**: Claude Code keeps each account it signs in to in a folder of its own, `~/.claude` unless `CLAUDE_CONFIG_DIR` names another. Only the default folder's sessions get cards at first. Tick the other `~/.claude-*` folders listed here to watch those accounts too, or add any other folder by its full path. With more than one watched, each Claude card and History entry is tagged with its folder's name, a list beside the app list in the header shows one account's sessions, and *New Claude sessions use* chooses the account the repo menu and to-dos start Claude with. They run `claude` with `CLAUDE_CONFIG_DIR` set to that folder, and Resume uses each session's own.
 
-**New sessions**: once another app is installed, *Claude*, *Codex*, *Copilot*, *OpenCode*, *Cursor* or *Antigravity* chooses the app the repo menu opens, and to-dos start in unless they name one. *Skip permission prompts* (off by default) makes every session the dashboard opens, from the repo menu, Resume or a to-do, run `claude --dangerously-skip-permissions`, `codex --dangerously-bypass-approvals-and-sandbox`, `copilot --allow-all`, `opencode --auto`, `cursor-agent --force` or `agy --dangerously-skip-permissions`. They then edit files and run commands without asking first. Only turn it on if you'd run them that way yourself in those folders. *Terminal* chooses which terminal they open in, where there's more than one; see [Platform support](#platform-support).
+**New sessions**: once another app is installed, *Claude*, *Claude (VS Code)*, *Codex*, *Copilot*, *OpenCode*, *Cursor* or *Antigravity* chooses the app the repo menu opens, and to-dos start in unless they name one. *Skip permission prompts* (off by default) makes every session the dashboard opens, from the repo menu, Resume or a to-do, run `claude --dangerously-skip-permissions`, `codex --dangerously-bypass-approvals-and-sandbox`, `copilot --allow-all`, `opencode --auto`, `cursor-agent --force` or `agy --dangerously-skip-permissions`. They then edit files and run commands without asking first. Only turn it on if you'd run them that way yourself in those folders. *Terminal* chooses which terminal they open in, where there's more than one; see [Platform support](#platform-support).
 
-**Appearance** has *Language*, *Theme*, *Status colours*, *Card size* and the *Memory and models* card, which can be turned off. **Language**: *Automatic* (the default) follows the browser's languages, and *English* or *Español* sets one. Changing it reloads the page. The Spanish is a first translation, so some of it may read oddly; corrections are welcome. A few of the server's messages, those with details in them, stay English. **Theme**: *System* (the default) follows the system's light or dark mode. *Light* or *Dark* sets one regardless. **Status colours**: *Colour-blind* shows Working in blue and Needs you in orange, in place of green and amber, which red-green colour blindness makes hard to tell from each other and from Idle's grey. Each status gets a shape too: a dot for Working, a triangle for Needs you, a ring for Idle, with a dashed edge on its card, and a square for Shell running.
+**Appearance** has *Language*, *Theme*, *Status colours*, *To-do order*, *Card size* and the *Memory and models* card, which can be turned off. **Language**: *Automatic* (the default) follows the browser's languages, and *English* or *Español* sets one. Changing it reloads the page. The Spanish is a first translation, so some of it may read oddly; corrections are welcome. A few of the server's messages, those with details in them, stay English. **Theme**: *System* (the default) follows the system's light or dark mode. *Light* or *Dark* sets one regardless. **Status colours**: *Colour-blind* shows Working in blue and Needs you in orange, in place of green and amber, which red-green colour blindness makes hard to tell from each other and from Idle's grey. Each status gets a shape too: a dot for Working, a triangle for Needs you, a ring for Idle, with a dashed edge on its card, and a square for Shell running. Tickets' dots get shapes too, as Linear draws them: a ring for *To do*, half full for *In progress*, full for *Done*, and struck through for *Cancelled*.
 
 **Card size** sets how the cards are laid out:
 
@@ -349,7 +372,7 @@ The gear button in the header opens Settings, one section at a time, picked from
 
 **Filters**: the tabs after All, in their order, each with what it shows, to move, change or delete; **Add filter**; and **Restore the usual filters**. See [What it shows](#what-it-shows).
 
-**Groups**: each group's name, colour and folders, and *Sections by group*. See [Groups](#groups).
+**Groups**: each group's name, colour, folders and tickets, and *Sections by group*. See [Groups](#groups).
 
 **Other apps**: ComfyUI's, LocalAI's, Ollama's, LM Studio's and llama.cpp's addresses, and LocalAI's API key and LM Studio's token. The key and token are kept encrypted (see [Secrets](#secrets)) and never sent back to the page. See [ComfyUI and LocalAI](#comfyui-and-localai).
 
@@ -368,6 +391,12 @@ The gear button in the header opens Settings, one section at a time, picked from
 **Help**: *Show the tour* shows the first-run tour again. See [What it shows](#what-it-shows). *Tell me when a new version is out* turns update alerts on or off, *Tell me about betas and other prereleases too* includes prereleases, and **Check now** checks at once. See [Update alerts](#update-alerts).
 
 Appearance, Notifications and Sections by group are saved in the browser, so each browser profile remembers its own choice. The rest are saved by the server, in `~/.tabherd/settings.json`, `~/.tabherd/filters.json` and `~/.tabherd/groups.json`, so every browser shares them.
+
+## Config Assistant
+
+Setup that changes other apps lives on a page of its own, the Config Assistant, apart from the dashboard: open it from Settings → Claude accounts, at `/assistant`, or with `tabherd setup`. It lists the tasks that apply to this computer. Each shows what it would change before anything changes; **Apply** does it, and **Undo** puts it back. What Undo needs is kept in `~/.tabherd/assistant.json`.
+
+- **A VS Code profile for each Claude account** (with VS Code, the Claude Code extension, and an account other than the default watched): makes the profile "Claude: <account>" (a VS Code window opens in it, which you can close), installs the Claude Code extension in it, sets `CLAUDE_CONFIG_DIR` in its `claudeCode.environmentVariables`, and names it in Settings, so Claude (VS Code) opens folders there for that account. A profile's settings with comments in them are left alone. Undo puts its settings and Settings' choice back; VS Code can't remove a profile from its command line, so remove one you don't want in VS Code (Manage → Profiles).
 
 ## Catch up
 
@@ -426,7 +455,11 @@ A completed session can still be resumed from History. It stays complete if you 
 
 ## Tickets
 
-Once [Settings → Tickets](#settings) has a tracker, each session's card shows the tickets it's working on, as chips under its folder. Each shows the ticket's key and status, with a dot for whether it's to do, in progress, done, or closed without being done. Hover for its title, assignee and tracker; click to open it.
+Once [Settings → Tickets](#settings) has a tracker, each session's card shows the tickets it's working on, as chips under its folder. Each shows the ticket's key and status, with a dot for whether it's to do, in progress, done, or closed without being done, and its priority: one to three bars for *Low*, *Normal* and *High*, or a red **!** for *Urgent*. Hover for its title, its priority as its tracker names it, its assignee and tracker; click to open it.
+
+A ticket that's waiting on others is **Blocked**: its chip has a red no-entry mark, and its card says *Blocked* at the top, beside its status. Hover the tag to see which ticket, and why. A ticket is blocked while another unfinished one blocks it, as Linear's *Blocked by*, Jira's *is blocked by* links and GitHub's issue dependencies say, or while it's in a status its tracker's dialog in Settings → Tickets ticks under *Blocked in these statuses*, such as *Blocked*, *On Hold* or *Ready for QA*. A Zendesk tracker starts with *Pending* and *Hold* ticked. A ticket that's done or closed is never blocked.
+
+A ticket's priority is its tracker's, in the dashboard's four: Jira's *Highest* (or *Blocker*, *Critical*) is Urgent, *High* (*Major*) High, *Medium* Normal, and *Low*, *Lowest* (*Minor*, *Trivial*) Low; Linear's and Zendesk's are their own four, with Linear's *Medium* as Normal; and a GitHub issue's comes from a label that says so, such as `P1`, `priority: high` or `high-priority`, the most pressing if it has several (`P0` Urgent to `P3` Low). A priority with another name, or none, is no priority.
 
 A ticket is only linked if its tracker has it. A session's tickets come from:
 
@@ -447,7 +480,9 @@ A key is looked up in every tracker it could be in, unless the tracker is named.
 
 A ticket's status is read again every five minutes while its card is shown, and one that wasn't found is asked about again after an hour. A tracker that refuses its sign-in or can't be reached says so in Settings → Tickets, and its tickets keep their last known status. Only a ticket's key goes to its tracker: a link in a session is read for its key, never fetched. What each session claimed is kept in `~/.tabherd/tickets.json`, with each ticket's last status.
 
-The **Ticket done** filter tab shows the sessions whose tickets are all done or cancelled, still open. Any filter can pick by tickets too; see [What it shows](#what-it-shows).
+The **Ticket done** filter tab shows the sessions whose tickets are all done or cancelled, still open, and **Blocked** the sessions and to-dos with a blocked ticket. Any filter can pick by tickets too; see [What it shows](#what-it-shows).
+
+A [group](#groups) can list a tracker, key prefixes or GitHub repositories, so every session linked to one of their tickets lands in that group, whatever folder it runs in.
 
 **Complete** on a card with tickets opens a dialog in place of its second click, to update them before the session closes. Nothing is posted unless it's ticked, and your ticks are remembered for each tracker, in this browser. For each ticket:
 
@@ -469,7 +504,10 @@ Tick *Import to-dos* on a tracker in Settings → Tickets, and each ticket assig
 - **What's asked for:** the 100 most recently updated tickets assigned to you that aren't done or closed. In Jira, `assignee = currentUser() AND statusCategory != Done`; in Linear, your assigned issues not in a completed or cancelled state; on GitHub, the open issues assigned to you in every repository `gh` can see, without pull requests; in Zendesk, `assignee:me status<solved`. A Jira or Linear tracker's key prefixes limit it to those projects or teams.
 - **When:** as the dashboard starts, then every 5 minutes, or as often as *Import every* says. **Import now** imports at once, and so does saving a tracker with Import on.
 - **Once each:** the first import brings in everything assigned to you; after that, only tickets it hasn't seen. A ticket that's been imported is never imported again, so a to-do you edit, start or delete stays that way. To have one back, paste its key into **+ To-do**. A ticket that a to-do already has isn't imported either.
-- **Done tickets:** a to-do whose ticket is then done or given to someone else stays. Its chip shows the ticket's status.
+- **Done tickets:** an imported to-do you haven't started is taken off once its ticket is done or closed. One you've started, or made yourself, stays, and so does one whose ticket is given to someone else; its chip shows the ticket's status.
+- **Which priorities:** *Import from this priority up* imports only tickets that pressing, such as *High and up*; a ticket with a lower priority, or none, isn't imported. As with statuses, it isn't counted as seen, so it's imported once its priority rises, and a to-do it imported before, not yet started, whose ticket's priority has dropped is hidden until it rises again, unless you've set the to-do's priority by hand. A GitHub issue's priority comes from its labels.
+- **Which statuses:** with Import on, editing a Jira, Linear or Zendesk tracker lists the statuses it could import from, all ticked. A ticket in one you untick isn't imported. It isn't counted as seen either, so it's imported once it moves to a ticked status. A to-do it imported before, from a ticket that's now in an unticked status, and that you haven't started, is hidden until the ticket moves to a ticked status, or you tick that status again. Linear's are its teams' states by name (its prefixes' teams, or every team's), Jira's the site's statuses, and Zendesk's New, Open, Pending and Hold. GitHub imports open issues only, so it has none to choose.
+- **A group of their own:** list the tracker, or its key prefixes, under a group in Settings → Groups, and its imported to-dos are in that group, and so are the sessions they start. See [Groups](#groups).
 
 Each tracker's row says when it last imported and how many to-dos that added, or what went wrong. Importing only reads from the tracker. What each tracker has imported is kept in `~/.tabherd/imported.json`, and removing the tracker forgets it.
 
@@ -534,6 +572,8 @@ All of it is read-only, from files the coding agents already write, and from the
 | The `agy` processes | Which windows have Antigravity open, when each started, and their memory use. |
 | Zed's `threads/threads.db`, and `Zed.log` (in `~/Library/Logs/Zed` on macOS, the data folder's `logs` elsewhere) | Each Zed agent thread's title, folder and model, its prompts, replies and tool calls, and when each prompt was sent and each turn cancelled or failed. |
 | The Zed processes, and on macOS `pmset -g assertions` | Whether Zed is running and since when, which processes it started, and how many threads it's keeping the computer awake for. |
+| Each bell's status files, `status/<bell>/*.json` in `~/.herdbell` or `$HERDBELL_HOME` | Each bell's threads: their title, folder, agent and state, the bell's version, and how to steer them. A file is used only while its process runs, and started when the file says. |
+| Herdbell Editor's `threads/threads.db` | Each Herdbell Editor thread's model, its prompts, replies and tool calls. |
 | The `cursor-agent` processes and their tab titles | Which window each Cursor chat is in, its state with Cursor's status indicators on, its version and memory use. |
 | Comfy Desktop's `comfy-procs/*.json` and `installations.json` | Which ComfyUIs are running, on which ports, and their names. |
 | ComfyUI's `/api/jobs`, `/queue`, `/api/userdata` and `/view` | Its jobs, their workflows' names and the models they load, and their output images. Its window's title gives the running job's progress. |
@@ -544,11 +584,11 @@ All of it is read-only, from files the coding agents already write, and from the
 
 A session file whose process has exited, or whose PID now belongs to another process, is ignored.
 
-The only files the server writes are its own, in `~/.tabherd`: `settings.json` holds the settings that aren't kept in the browser, with its secrets encrypted (see [Secrets](#secrets)), `secret.key` the key for them on Windows, `history.json` the closed sessions, `todos.json` the to-dos, `groups.json` the groups, with the sessions moved between them by hand, `saved-sessions.json` the sessions Save and close saved last, `completed.json` the sessions marked complete, `tickets.json` the tickets sessions claimed and the last status of each, `imported.json` the tickets each tracker has imported as to-dos, `status-times.json` how long each card has spent in each status, and `updates.json` what the last check for a new version found.
+The only files the server writes are its own, in `~/.tabherd`: `settings.json` holds the settings that aren't kept in the browser, with its secrets encrypted (see [Secrets](#secrets)), `secret.key` the key for them on Windows, `history.json` the closed sessions, `todos.json` the to-dos, `groups.json` the groups, with the sessions moved between them by hand, `saved-sessions.json` the sessions Save and close saved last, `completed.json` the sessions marked complete, `tickets.json` the tickets sessions claimed and the last status of each, `imported.json` the tickets each tracker has imported as to-dos, `status-times.json` how long each card has spent in each status, and `updates.json` what the last check for a new version found. On macOS without the desktop app, `Tabherd.app` there is the dashboard's window, made again when Tabherd updates it, and `window.log` says why the window didn't open, if it didn't.
 
 ## Safety
 
-The server listens on `127.0.0.1` only and rejects requests with any other `Host` header, so other web pages can't read your prompts through DNS rebinding. The session actions, opening a repo, resuming a closed session, the to-do actions and saving settings all need a per-run token that only the served page has. A to-do's title reaches the folder picker only as an environment variable, never as part of a command. The session actions also work only on a session that is currently verified as live. **Stop** ends the session and its child processes, after you confirm: `taskkill /T /F` on Windows; on macOS and Linux, SIGTERM and then SIGKILL two seconds later for any still running. For a Codex session, it first interrupts the session's turn through Codex's service. Sessions the dashboard opens ask before acting, as Claude Code does by default, unless you turn on *Skip permission prompts*.
+The server listens on `127.0.0.1` only and rejects requests with any other `Host` header, so other web pages can't read your prompts through DNS rebinding. The session actions, opening a repo, resuming a closed session, the to-do actions and saving settings all need a per-run token that only the served page has. A to-do's title reaches the folder picker only as an environment variable, never as part of a command. The session actions also work only on a session that is currently verified as live. **Stop** ends the session and its child processes, after you confirm: `taskkill /T /F` on Windows; on macOS and Linux, SIGTERM and then SIGKILL two seconds later for any still running. For a Codex session, it first interrupts the session's turn through Codex's service. A [bell](#herdbell)'s Catch up and Stop run the commands its status file gives, read again just before, and only while the program that wrote it runs. They run directly, never through a shell, so nothing in the file or the prompt is read as shell syntax. Go to window and Resume open a bell's link only if it's a URL, never a file's path, nor one whose scheme opens files or runs what it's given, as Windows' `ms-` and `search-ms` schemes have been used to. Sessions the dashboard opens ask before acting, as Claude Code does by default, unless you turn on *Skip permission prompts*.
 
 ### Secrets
 
@@ -568,10 +608,11 @@ npm run setup      # once after cloning: turn on the git hooks for the branch ru
 npm test           # the tests, with Node's built-in test runner
 npm run build      # build the release zip for this platform into dist/
 npm run check-terminals   # check driving each terminal here, with a stand-in session
+npm run check-macos-window   # on a Mac, check the dashboard's window, with a stand-in page
 npm run icons      # make the icons in public/icons from assets/logo.png, after changing it
 ```
 
-There are no dependencies to install. CI runs the tests on Windows, macOS and Linux, with Node 18 and 24, and builds the Windows zip, on every pull request and every push to `main` and `develop`. [NOTES.md](NOTES.md) has working notes: what's planned, what isn't confirmed yet, and the Windows quirks found along the way.
+There are no dependencies to install. CI runs the tests on Windows and Linux with Node 18 and 24, and on macOS with Node 24, and builds the Windows zip, on every pull request and every push to `main` and `develop`. [NOTES.md](NOTES.md) has working notes: what's planned, what isn't confirmed yet, and the Windows quirks found along the way.
 
 The repository follows gitflow: work happens on `feature/` branches off `develop`, and `main` only takes releases. [CONTRIBUTING.md](CONTRIBUTING.md) has the branch rules, how they're enforced, and the steps for a release. Releases bundle the Node version in `.node-version`.
 

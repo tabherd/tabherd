@@ -22,6 +22,9 @@ const opencode = require('./lib/opencode');
 const cursor = require('./lib/cursor');
 const antigravity = require('./lib/antigravity');
 const zed = require('./lib/zed');
+const herdbell = require('./lib/herdbell');
+const vscode = require('./lib/vscode');
+const assistant = require('./lib/assistant');
 const comfy = require('./lib/comfy');
 const localai = require('./lib/localai');
 const ollama = require('./lib/ollama');
@@ -59,6 +62,14 @@ function claudeCommand(args = '', claudeDir = newSessionClaude()) {
 // The Claude Code folder new Claude sessions start with: Settings' choice
 // while it's watched, else the default.
 const newSessionClaude = () => claudeDirs.watched(settings.get().newSessionClaude);
+// How Claude (VS Code) starts for that account: its folder unless it's the
+// default, its name, and the VS Code profile Settings gives it.
+function vscodeAccount() {
+  const dir = newSessionClaude();
+  const profiles = settings.get().vscodeProfiles || {};
+  const key = claudeDirs.isDefault(dir) ? '' : Object.keys(profiles).find((p) => p && claudeDirs.same(p, dir));
+  return { claudeDir: claudeDirs.isDefault(dir) ? null : dir, account: claudeDirs.label(dir), profile: profiles[key ?? ''] || '' };
+}
 function sessionCommand(app, resume = null, claudeDir) {
   if (app === 'codex') return codex.command({ skipPermissions: settings.get().skipPermissions, resume });
   if (app === 'copilot') return copilot.command({ skipPermissions: settings.get().skipPermissions, resume });
@@ -68,7 +79,7 @@ function sessionCommand(app, resume = null, claudeDir) {
   return claudeCommand(resume ? ` --resume ${resume}` : '', claudeDir);
 }
 // Whether each app that can start sessions, other than Claude, is installed.
-const INSTALLED = { codex, copilot, opencode, cursor, antigravity };
+const INSTALLED = { 'claude-vscode': vscode, codex, copilot, opencode, cursor, antigravity };
 // The app new sessions start in, from Settings: Claude unless another is
 // chosen and installed.
 function newSessionApp() {
@@ -90,6 +101,9 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  // The Config Assistant's page.
+  '/assistant': ['assistant.html', 'text/html; charset=utf-8'],
+  '/assistant.js': ['assistant.js', 'text/javascript; charset=utf-8'],
   // Each language's words, other than English.
   '/lang/es.js': ['lang/es.js', 'text/javascript; charset=utf-8'],
   // The launchers check for a running server by asking for this one.
@@ -118,14 +132,31 @@ function currentSnapshot() {
         }
         // To-dos first: a to-do goes on its session's card, and from there
         // into the history when the session closes.
+        // To-dos started in VS Code take the first Claude session it starts
+        // in their folder.
+        vscode.settle(snap.agents, { now: snap.now, taken: todos.hasSession });
         todos.observe(snap.agents, snap.now);
         snap.todos = todos.pending(snap.now);
         snap.todoStartsIn = todoStartsIn();
+        // Each session's and to-do's tickets, before their groups, which can
+        // go by them, and before the history takes the sessions that closed.
+        tickets.observe(snap.agents, snap.now);
+        for (const t of snap.todos) {
+          t.tickets = tickets.forTodo(t, snap.now);
+          // Where it goes when to-dos are sorted by ticket status.
+          t.ticketRank = tickets.rank(t.tickets);
+        }
+        // Imported ones not yet started whose ticket is in a status their
+        // tracker no longer imports from. Their tickets are still looked up,
+        // above, so they show once it moves to one it does.
+        snap.todos = snap.todos.filter((t) => !ticketImport.hidden(t, t.tickets));
+        // Whether there are trackers, so cards offer + Ticket.
+        snap.trackerCount = (settings.get().trackers || []).length;
         // Each card's group, worked out here so every browser agrees. A to-do
         // with no folder is in the group of the folder it will start in.
         snap.groups = groups.list();
         for (const a of snap.agents) Object.assign(a, groups.groupOf(a));
-        for (const t of snap.todos) Object.assign(t, groups.groupOf({ id: t.id, cwd: t.cwd || snap.todoStartsIn }));
+        for (const t of snap.todos) Object.assign(t, groups.groupOf({ id: t.id, cwd: t.cwd || snap.todoStartsIn, tickets: t.tickets }));
         // The filter tabs after All, the same in every browser.
         snap.filters = filters.list();
         // Whether this computer has a terminal the dashboard can drive, for
@@ -140,15 +171,10 @@ function currentSnapshot() {
         snap.opencodeInstalled = opencode.installed();
         snap.cursorInstalled = cursor.installed();
         snap.antigravityInstalled = antigravity.installed();
+        snap.claudeVscodeInstalled = vscode.installed();
         snap.newSessionApp = newSessionApp();
         // The Claude Code folders watched, for the account filter and tags.
         snap.claudeAccounts = claudeDirs.list().map((dir) => ({ dir, label: claudeDirs.label(dir) }));
-        // Each session's and to-do's tickets, before the history takes the
-        // sessions that closed.
-        tickets.observe(snap.agents, snap.now);
-        for (const t of snap.todos) t.tickets = tickets.forTodo(t, snap.now);
-        // Whether there are trackers, so cards offer + Ticket.
-        snap.trackerCount = (settings.get().trackers || []).length;
         history.observe(snap.agents, snap.now);
         // Sessions marked complete, which a session asked more once resumed
         // no longer is.
@@ -251,19 +277,26 @@ const trackersForPage = () => ({
 async function trackerAction(res, name, body) {
   const list = settings.get().trackers;
   if (name === 'list') return send(res, 200, trackersForPage());
-  if (name === 'test') {
+  if (name === 'test' || name === 'statuses') {
     const t = list.find((x) => x.id === body.id);
     if (!t) return send(res, 404, { ok: false, error: 'That tracker is gone.' });
-    return send(res, 200, await trackers.test(t));
+    // The statuses it could import from, for its dialog's checkboxes.
+    return send(res, 200, await (name === 'test' ? trackers.test(t) : trackers.statuses(t)));
   }
   const result = name === 'save' ? trackers.save(list, body.tracker) : { ok: true, list: trackers.remove(list, body.id) };
   if (!result.ok) return send(res, 400, result);
+  const before = list.find((x) => x.id === (name === 'save' ? result.tracker.id : body.id));
   const saved = settings.update({ trackers: result.list }, { internal: true });
   if (!saved.ok) return send(res, 500, saved);
-  // What was read with its old sign-in, or from it, goes. What a removed
-  // tracker imported is forgotten too.
-  tickets.forget(name === 'save' ? result.tracker.id : body.id);
-  if (name === 'remove') ticketImport.forget(body.id);
+  // What was read with its old sign-in, or from it, goes; changing only what
+  // it imports or hides keeps it. What a removed tracker imported is
+  // forgotten too, and it leaves the groups that listed it.
+  const signIn = (t) => JSON.stringify([t.url, t.email, t.auth, t.token]);
+  if (name === 'remove' || !before || signIn(before) !== signIn(result.tracker)) tickets.forget(name === 'save' ? result.tracker.id : body.id);
+  if (name === 'remove') {
+    ticketImport.forget(body.id);
+    groups.dropTracker(body.id);
+  }
   cached = null;
   return send(res, 200, { ...trackersForPage(), id: result.tracker?.id });
 }
@@ -360,6 +393,14 @@ async function action(res, sessionId, name) {
     const result = name === 'unload' ? await comfy.unload(agent) : await comfy.cancel(agent);
     return send(res, result.ok ? 200 : 500, result);
   }
+  // A bell's thread, or Claude Code or Codex run by a bell: Go to window opens
+  // the link its status file gives, Catch up sends the prompt with its send
+  // command, and Stop cancels its turn with its cancel command. The file is
+  // read again first, and must have that action, with its process running.
+  if (agent.bell) {
+    const result = await herdbell.act(agent, name, { prompt: CATCH_UP_PROMPT });
+    return send(res, result.ok ? 200 : 500, result);
+  }
   // A VS Code Copilot session runs in VS Code's agent host, with every other
   // VS Code session: its window can be brought up, and that's all.
   if (agent.app === 'copilot' && agent.entrypoint === 'vscode' && name !== 'focus' && name !== 'open-folder') {
@@ -416,7 +457,7 @@ async function action(res, sessionId, name) {
 
 // The sessions Save and close takes: Claude's, Codex's, OpenCode's,
 // Cursor's and Antigravity's in a terminal. Not background runs, which have no tab, nor
-// sessions in a VS Code panel or in Zed, which have no shell to close.
+// sessions in a VS Code panel, in Zed or in a bell, which have no shell to close.
 const closable = (a) =>
   (a.app === 'claude' && !a.background && (!a.kind || a.kind === 'interactive') && (!a.entrypoint || a.entrypoint === 'cli')) ||
   (a.app === 'codex' && !a.editor) ||
@@ -540,7 +581,18 @@ async function todoAction(res, id, name, body) {
       return send(res, 400, { ok: false, error: `${which} doesn't exist: ${cwd}` });
     }
     const app = todo.app || newSessionApp();
-    if (app === 'copilot') {
+    if (app === 'claude-vscode') {
+      // VS Code opens the folder and a Claude tab with the to-do filled in,
+      // for you to send. The extension picks the session's ID, so the to-do
+      // is linked to the first session it starts there.
+      const opened = await vscode.startClaude(cwd, [todo.title, todo.notes].filter(Boolean).join('\n\n'), vscodeAccount());
+      if (!opened.ok) return send(res, opened.error.startsWith('VS Code with') ? 400 : 500, opened);
+      vscode.expect(cwd, (sessionId) => {
+        todos.linked(id, sessionId);
+        groups.carry(id, sessionId);
+      });
+      result = { ...todos.started(id, null), note: opened.note };
+    } else if (app === 'copilot') {
       if (!copilot.installed()) return send(res, 400, { ok: false, error: "The Copilot CLI isn't installed on this computer." });
       // Like Claude: the server makes the session's ID, so it knows which
       // session the to-do became, and Copilot names the session after it.
@@ -620,7 +672,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/repos') {
       const { root, tree, all, count, excludedFolders } = scanRepos(url.searchParams.has('refresh'));
       const app = newSessionApp();
-      return send(res, 200, { root, home: os.homedir(), tree, all, count, excluded: excludedFolders.length, app, command: sessionCommand(app) });
+      const command = app === 'claude-vscode' ? null : sessionCommand(app);
+      return send(res, 200, { root, home: os.homedir(), tree, all, count, excluded: excludedFolders.length, app, command });
     }
 
     if (url.pathname === '/api/settings') {
@@ -642,9 +695,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, result.ok ? 200 : 400, result.ok ? { ...result, settings: forPage(result.settings) } : result);
     }
 
-    // Settings → Tickets: list, save, remove or test a tracker. Even listing
-    // needs the token, as it has the trackers' addresses and emails.
-    const trackerRoute = url.pathname.match(/^\/api\/tickets\/trackers\/(list|save|remove|test)$/);
+    // Settings → Tickets: list, save, remove or test a tracker, or list its
+    // statuses. Even listing needs the token, as it has the trackers'
+    // addresses and emails.
+    const trackerRoute = url.pathname.match(/^\/api\/tickets\/trackers\/(list|save|remove|test|statuses)$/);
     if (trackerRoute) {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
@@ -667,6 +721,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Check now: asks GitHub at once, whatever Settings says, as someone asked.
+    // The Config Assistant: what it can set up here, and its Apply and Undo.
+    if (req.method === 'GET' && url.pathname === '/api/assistant') return send(res, 200, { tasks: assistant.list() });
+    if (url.pathname === '/api/assistant/run') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+      if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
+      const body = await readJson(req);
+      if (!['apply', 'undo'].includes(body.action)) return send(res, 400, { ok: false, error: 'Say apply or undo.' });
+      const result = await assistant.run(String(body.task || ''), String(body.key || ''), body.action);
+      return send(res, result.ok ? 200 : 500, { ...result, tasks: assistant.list() });
+    }
+
     if (url.pathname === '/api/updates/check') {
       if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
@@ -680,7 +745,8 @@ const server = http.createServer(async (req, res) => {
       if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
       const dir = resolveRepo((await readJson(req)).path);
       if (!dir) return send(res, 404, { ok: false, error: 'That repo is not in the list. Rescan and try again.' });
-      const result = await openTab(dir, sessionCommand(newSessionApp()));
+      const app = newSessionApp();
+      const result = app === 'claude-vscode' ? await vscode.startClaude(dir, '', vscodeAccount()) : await openTab(dir, sessionCommand(app));
       return send(res, result.ok ? 200 : 500, result);
     }
 
@@ -703,6 +769,12 @@ const server = http.createServer(async (req, res) => {
       if (!past) return send(res, 404, { ok: false, error: 'That session is not in the history.' });
       if (past.app === 'zed') return send(res, 400, { ok: false, error: "Zed's threads are reopened in Zed, from its agent panel's history." });
       if (history.isLive(past.id)) return send(res, 409, { ok: false, error: 'That session is already running.' });
+      // A bell's thread opens again through the link its status file last
+      // gave, which starts the bell's app if it isn't running.
+      if (past.app === herdbell.EDITOR || past.app === 'herdbell') {
+        const result = await herdbell.reopen(past);
+        return send(res, result.ok ? 200 : 400, result);
+      }
       if (!fs.existsSync(past.cwd)) return send(res, 400, { ok: false, error: `Its folder no longer exists: ${past.cwd}` });
       // The ID comes from the history's own records, which only hold session IDs.
       const result = await openTab(past.cwd, sessionCommand(past.app || 'claude', past.id, past.claudeDir));
@@ -831,7 +903,7 @@ const server = http.createServer(async (req, res) => {
     const file = req.method === 'GET' && STATIC[url.pathname];
     if (file) {
       let body = fs.readFileSync(path.join(PUBLIC_DIR, file[0]));
-      if (file[0] === 'index.html') body = body.toString('utf8').replace('%%TOKEN%%', TOKEN);
+      if (file[0].endsWith('.html')) body = body.toString('utf8').replace('%%TOKEN%%', TOKEN);
       return send(res, 200, body, file[1]);
     }
     send(res, 404, { error: 'Not found' });
@@ -850,6 +922,9 @@ async function isDashboard(url) {
   }
 }
 
+// `tabherd setup` opens the Config Assistant rather than the dashboard.
+const SETUP = process.argv.includes('setup');
+
 async function main() {
   if (process.argv.includes('--once')) {
     const snap = await snapshot();
@@ -866,7 +941,7 @@ async function main() {
       // With --open, a dashboard server that's already running is opened
       // instead, so the `tabherd` command works either way.
       if (process.argv.includes('--open') && (await isDashboard(url))) {
-        openDashboard(url);
+        openDashboard(SETUP ? `${url}/assistant` : url);
         console.log(`Tabherd is already running: ${url}`);
         process.exit(0);
       }
@@ -877,7 +952,7 @@ async function main() {
   });
   server.listen(PORT, HOST, () => {
     console.log(`Tabherd dashboard: ${url}  (Ctrl+C to stop)`);
-    if (process.argv.includes('--open')) openDashboard(url);
+    if (process.argv.includes('--open')) openDashboard(SETUP ? `${url}/assistant` : url);
     // Fills in sessions that closed while the server wasn't running. After the
     // first snapshot, so sessions that are still running aren't read.
     currentSnapshot()

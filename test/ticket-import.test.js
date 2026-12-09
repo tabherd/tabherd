@@ -23,18 +23,20 @@ const OFF = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', type: 'github', name: 
 // gh, with the issues assigned to you in octo/app, newest updated first, and
 // each one's body. Counts what it's asked.
 let assigned = [];
+// Each issue's labels, by number, which give its priority.
+const labels = {};
 let listing = { ok: true };
 const asked = { list: 0, read: [] };
 trackers.useGh(async (args) => {
   if (args[1] === '-X' && args[3] === 'issues') {
     asked.list++;
     if (!listing.ok) return listing;
-    return { ok: true, stdout: JSON.stringify(assigned.map((n) => ({ number: n, title: `Issue ${n}`, state: 'open', repo: 'octo/app', assignee: { login: 'me' } }))) };
+    return { ok: true, stdout: JSON.stringify(assigned.map((n) => ({ number: n, title: `Issue ${n}`, state: 'open', repo: 'octo/app', assignee: { login: 'me' }, labels: labels[n] || [] }))) };
   }
   const m = args[1].match(/^repos\/octo\/app\/issues\/(\d+)$/);
   if (!m) return { ok: false, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
   asked.read.push(Number(m[1]));
-  return { ok: true, stdout: JSON.stringify({ number: Number(m[1]), title: `Issue ${m[1]}`, body: `Body of ${m[1]}\r\n`, state: 'open' }) };
+  return { ok: true, stdout: JSON.stringify({ number: Number(m[1]), title: `Issue ${m[1]}`, body: `Body of ${m[1]}\r\n`, state: 'open', labels: (labels[m[1]] || []).map((name) => ({ name })) }) };
 });
 tickets.useTrackers(() => [GH]);
 ticketImport.useTrackers(() => [GH, OFF]);
@@ -121,6 +123,72 @@ test('at 200 to-dos an import stops, says so, and brings the rest in once there 
   todos.remove(filler[0]);
   assert.equal(await ticketImport.run(), 1);
   for (const id of filler) todos.remove(id);
+});
+
+test("once its ticket is done, an imported to-do that wasn't started is taken off; others stay", async () => {
+  assigned = [12, 11, 10];
+  assert.equal(await ticketImport.run(), 3);
+  const started = todoFor(11);
+  todos.started(started.id, '33333333-3333-4333-8333-333333333333');
+  const byHand = todos.create({ title: 'Mine, by hand', tickets: 'octo/app#13' }).todo;
+  // As the next lookups would find them: 10, 11 and 13 closed as completed,
+  // 12 still open but no longer assigned to you.
+  const closed = (n) => tickets.keep(GH, `octo/app#${n}`, { key: `octo/app#${n}`, title: `Issue ${n}`, status: 'Closed', category: 'done', assignee: null, url: `https://github.com/octo/app/issues/${n}` });
+  [10, 11, 13].forEach(closed);
+  assigned = [];
+  await ticketImport.run();
+  assert.equal(todoFor(10), undefined, 'done, and never started: taken off');
+  assert.ok(todos.find(started.id), 'started: kept');
+  assert.ok(todoFor(12), 'reassigned but not done: kept');
+  assert.ok(todos.find(byHand.id), 'made by hand: kept');
+  for (const id of [started.id, byHand.id, todoFor(12).id]) todos.remove(id);
+});
+
+test("an imported to-do not yet started is hidden while its ticket is in a status its tracker doesn't import from", async () => {
+  assigned = [14];
+  assert.equal(await ticketImport.run(), 1);
+  const todo = todoFor(14);
+  const byHand = todos.create({ title: 'Mine, by hand', tickets: 'octo/app#15' }).todo;
+  const chips = (status) => [{ tracker: GH.id, status }];
+  assert.equal(ticketImport.hidden(todo, chips('Open')), false, 'nothing unticked, nothing hidden');
+  // GitHub has no statuses to untick; here it stands in for a tracker that does.
+  ticketImport.useTrackers(() => [{ ...GH, skipStatuses: ['Open'] }, OFF]);
+  try {
+    assert.equal(ticketImport.hidden(todo, chips('Open')), true);
+    assert.equal(ticketImport.hidden(todo, chips('In Review')), false, 'it shows once its ticket moves to a ticked status');
+    assert.equal(ticketImport.hidden(byHand, chips('Open')), false, 'one made by hand always shows');
+    assert.equal(ticketImport.hidden({ ...todo, startedAt: Date.now() }, chips('Open')), false, 'one started always shows');
+    ticketImport.useTrackers(() => [{ ...GH, skipStatuses: ['Open'], import: false }, OFF]);
+    assert.equal(ticketImport.hidden(todo, chips('Open')), false, 'nor with Import off, where its statuses are not shown');
+  } finally {
+    ticketImport.useTrackers(() => [GH, OFF]);
+  }
+  for (const id of [todo.id, byHand.id]) todos.remove(id);
+});
+
+test('a tracker that imports from a priority up leaves the rest until their priority rises', async () => {
+  ticketImport.useTrackers(() => [{ ...GH, minPriority: 'high' }, OFF]);
+  tickets.useTrackers(() => [{ ...GH, minPriority: 'high' }]);
+  try {
+    Object.assign(labels, { 20: ['P0'], 21: ['P2'], 22: [] });
+    assigned = [22, 21, 20];
+    assert.equal(await ticketImport.run(), 1);
+    assert.ok(todoFor(20), 'Urgent is as pressing as High');
+    assert.ok(!todoFor(21) && !todoFor(22), 'Normal, and no priority, are left');
+    labels[21] = ['priority: high'];
+    assert.equal(await ticketImport.run(), 1, 'not counted as seen, so imported once it rises');
+    const todo = todoFor(21);
+    const chip = (priority) => [{ tracker: GH.id, status: 'Open', priority }];
+    assert.equal(ticketImport.hidden(todo, chip('high')), false);
+    assert.equal(ticketImport.hidden(todo, chip('low')), true, 'hidden once it drops');
+    assert.equal(ticketImport.hidden(todo, chip(undefined)), true, 'or loses its priority');
+    assert.equal(ticketImport.hidden({ ...todo, priority: 'low' }, chip('low')), false, 'unless its to-do has one set by hand');
+    assert.equal(ticketImport.hidden({ ...todo, startedAt: Date.now() }, chip('low')), false, 'one started always shows');
+    for (const n of [20, 21]) todos.remove(todoFor(n).id);
+  } finally {
+    ticketImport.useTrackers(() => [GH, OFF]);
+    tickets.useTrackers(() => [GH]);
+  }
 });
 
 test('a removed tracker forgets what it imported', () => {

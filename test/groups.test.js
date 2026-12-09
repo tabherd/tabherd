@@ -63,7 +63,46 @@ test("groups are checked before they're saved, and saved to disk", () => {
   assert.match(groups.setGroups([{ name: 'A', color: 'teal' }, { name: 'a', color: 'rose' }]).error, /already a group/);
   const home = one({ name: '  Home   stuff ', folders: ['~', '~'] });
   assert.ok(home.ok, home.error);
-  assert.deepEqual(home.groups, [{ id: WORK, name: 'Home stuff', color: 'teal', folders: [os.homedir()] }], 'tidied, ~ expanded, no repeats');
+  assert.deepEqual(home.groups, [{ id: WORK, name: 'Home stuff', color: 'teal', folders: [os.homedir()], trackers: [], prefixes: [] }], 'tidied, ~ expanded, no repeats');
   const file = JSON.parse(fs.readFileSync(path.join(process.env.TABHERD_DATA_DIR, 'groups.json'), 'utf8'));
   assert.deepEqual(file.groups, home.groups);
+});
+
+test('a session with a ticket a group lists is in that group, whatever its folder', () => {
+  const JIRA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const ZENDESK = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const OPS = '66666666-6666-4666-8666-666666666666';
+  const SUPPORT = '77777777-7777-4777-8777-777777777777';
+  const r = groups.setGroups([
+    { id: WORK, name: 'Work', color: 'teal', folders: [path.join(root, 'work')] },
+    { id: SUPPORT, name: 'Support', color: 'rose', trackers: [ZENDESK, JIRA], prefixes: ['tleeadams/tabherd'] },
+    { id: OPS, name: 'Ops', color: 'orange', prefixes: ['ops', 'INFRA-'] },
+  ]);
+  assert.ok(r.ok, r.error);
+  const cwd = path.join(root, 'work', 'site');
+  const of = (...tickets) => groups.groupOf({ id: SESSION, cwd, tickets });
+  assert.deepEqual(of({ tracker: JIRA, key: 'OPS-42' }), { group: OPS, placed: false, byTicket: 'OPS-42' }, 'its prefix ahead of its folder, and of its tracker');
+  assert.deepEqual(of({ tracker: JIRA, key: 'INFRA-7' }), { group: OPS, placed: false, byTicket: 'INFRA-7' }, 'typed as INFRA-');
+  assert.deepEqual(of({ tracker: JIRA, key: 'ABC-1' }), { group: SUPPORT, placed: false, byTicket: 'ABC-1' }, 'its tracker');
+  assert.deepEqual(of({ tracker: ZENDESK, key: '#1234' }), { group: SUPPORT, placed: false, byTicket: '#1234' });
+  assert.deepEqual(of({ tracker: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', key: 'tleeadams/tabherd#12' }), { group: SUPPORT, placed: false, byTicket: 'tleeadams/tabherd#12' }, 'its repository');
+  assert.deepEqual(of({ tracker: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', key: 'ABC-1' }), { group: WORK, placed: false }, 'no group lists it, so its folder');
+  assert.deepEqual(of({ tracker: JIRA, key: 'ABC-1' }, { tracker: JIRA, key: 'OPS-2' }), { group: SUPPORT, placed: false, byTicket: 'ABC-1' }, 'its first ticket that matches');
+  assert.deepEqual(groups.groupOf({ id: SESSION, cwd: null, tickets: [{ tracker: JIRA, key: 'OPS-3' }] }).group, OPS, 'with no folder');
+  assert.ok(groups.place(SESSION, WORK).ok);
+  assert.deepEqual(of({ tracker: JIRA, key: 'OPS-42' }), { group: WORK, placed: true }, 'by hand still wins');
+  assert.ok(groups.place(SESSION, 'auto').ok);
+});
+
+test("a group's tickets are checked, and a removed tracker leaves them", () => {
+  const JIRA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const one = (g) => groups.setGroups([{ id: WORK, name: 'Work', color: 'teal', ...g }]);
+  assert.match(one({ prefixes: ['not a prefix'] }).error, /isn't a key prefix/);
+  assert.match(one({ prefixes: ['1ABC'] }).error, /isn't a key prefix/);
+  assert.match(one({ trackers: ['../../etc'] }).error, /Not a tracker/);
+  const saved = one({ trackers: [JIRA, JIRA], prefixes: ['ops', 'OPS', 'https://github.com/TLeeAdams/Tabherd', 'abc-'] });
+  assert.ok(saved.ok, saved.error);
+  assert.deepEqual(saved.groups[0], { id: WORK, name: 'Work', color: 'teal', folders: [], trackers: [JIRA], prefixes: ['OPS', 'tleeadams/tabherd', 'ABC'] }, 'tidied, no repeats');
+  assert.ok(groups.dropTracker(JIRA).ok);
+  assert.deepEqual(groups.list()[0].trackers, []);
 });
