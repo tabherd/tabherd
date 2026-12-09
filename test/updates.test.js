@@ -10,7 +10,7 @@ process.env.TABHERD_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tabherd-te
 const updates = require('../lib/updates');
 const { version } = require('../package.json');
 
-const page = (tag) => `https://github.com/tleeadams/tabherd/releases/tag/${tag}`;
+const page = (tag) => `https://github.com/tabherd/tabherd/releases/tag/${tag}`;
 const release = (tag, more) => ({ tag_name: tag, html_url: page(tag), body: `Notes for ${tag}`, published_at: '2026-11-26T00:00:00Z', prerelease: tag.includes('-'), ...more });
 
 test('versions are in Semantic Versioning order', () => {
@@ -40,7 +40,7 @@ test('a full release hears only of full releases, unless prereleases are asked f
   assert.deepEqual(found, { version: '0.5.1', url: page('v0.5.1'), notes: 'Notes for v0.5.1', published: '2026-11-26T00:00:00Z', prerelease: false });
   // A link that isn't to one of Tabherd's releases goes to the list of them.
   const elsewhere = updates.newest([release('v0.9.0', { html_url: 'https://example.com/download' })], '0.5.0');
-  assert.equal(elsewhere.url, 'https://github.com/tleeadams/tabherd/releases/');
+  assert.equal(elsewhere.url, 'https://github.com/tabherd/tabherd/releases/');
 });
 
 test('GitHub is asked only when allowed, at most once a day, or at once when asked', async () => {

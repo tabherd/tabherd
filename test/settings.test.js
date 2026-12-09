@@ -40,7 +40,14 @@ test('defaults are safe', () => {
     updateCheck: null,
     updatePrereleases: false,
     trackers: [],
+    importMinutes: 5,
   });
+});
+
+test('imports run every 1 to 1440 whole minutes', () => {
+  assert.equal(settings.update({ importMinutes: 15 }).settings.importMinutes, 15);
+  for (const bad of [0, 1441, 2.5, '10', null]) assert.equal(settings.update({ importMinutes: bad }).error, 'Give a number of minutes, from 1 to 1440.', String(bad));
+  assert.equal(settings.update({ importMinutes: 5 }).ok, true);
 });
 
 test('checking for updates is a yes or a no, once asked, and prereleases are too', () => {
