@@ -303,6 +303,7 @@
   'From its ticket, if it has one': 'La de su ticket, si tiene',
   'Priority: {priority}': 'Prioridad: {priority}',
   'Priority: {priority}, set by hand': 'Prioridad: {priority}, puesta a mano',
+  'Priority: {priority}, from {ticket}': 'Prioridad: {priority}, de {ticket}',
   'Claude accounts': 'Cuentas de Claude',
   'Claude Code keeps each account it signs in to in a folder of its own, chosen with <code>CLAUDE_CONFIG_DIR</code>. Sessions in the default folder get cards. Choose more folders to watch them too.':
     'Claude Code guarda cada cuenta con la que inicia sesión en una carpeta propia, elegida con <code>CLAUDE_CONFIG_DIR</code>. Las sesiones de la carpeta predeterminada tienen tarjeta. Elige más carpetas para seguirlas también.',

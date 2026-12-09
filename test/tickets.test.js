@@ -288,6 +288,40 @@ test('urgent to-dos come first, whichever the to-do order', () => {
   assert.deepEqual(sorted('priority'), [...urgent, 'High', 'Low by hand', 'By hand', 'In progress'], 'then by priority');
 });
 
+test("a card's priority shows at the top: the one set by hand, else its most pressing ticket's", () => {
+  // The page's own priorityTag, from public/app.js, lifted out and run here.
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+  const lift = (re) => app.match(re)[0];
+  const code = [
+    lift(/^const PRIORITY_ORDER = .*$/m),
+    lift(/^function cardPriority\([\s\S]*?^}$/m),
+    lift(/^const ticketKey = .*$/m),
+    lift(/^function priorityTag\([\s\S]*?^}$/m),
+    'priorityTag',
+  ].join('\n');
+  const priorityTag = vm.runInNewContext(code, {
+    PRIORITIES: { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' },
+    tr: (s, vars = {}) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k]),
+    el: (tag, attrs, ...children) => ({ tag, attrs, children }),
+    priorityIcon: (p) => `icon:${p}`,
+  });
+  const chips = [
+    { key: 'HGIM-1', type: 'linear', priority: 'normal' },
+    { key: 'octo/app#5', type: 'github', priority: 'urgent' },
+  ];
+  const fromTicket = priorityTag({ tickets: chips }, true);
+  assert.equal(fromTicket.attrs.class, 'prio-tag p-urgent');
+  assert.equal(fromTicket.attrs.title, 'Priority: Urgent, from app#5', 'its most pressing ticket, as its chip names it');
+  assert.deepEqual(fromTicket.children, ['icon:urgent', 'Urgent']);
+  const byHand = priorityTag({ tickets: chips, priority: 'low' }, true);
+  assert.equal(byHand.attrs.class, 'prio-tag p-low by-hand', 'set by hand, ahead of its tickets');
+  assert.equal(byHand.attrs.title, 'Priority: Low, set by hand');
+  assert.equal(priorityTag({ tickets: chips, todo: { priority: 'high' } }, false).attrs.title, 'Priority: High, set by hand', "a session goes by its to-do's");
+  assert.equal(priorityTag({ tickets: chips, priority: 'low' }, false).attrs.title, 'Priority: Urgent, from app#5', "a session's own fields aren't a to-do's");
+  assert.equal(priorityTag({ tickets: [{ key: 'HGIM-2' }] }, true), null, 'none');
+  assert.equal(priorityTag({}, false), null);
+});
+
 test('a to-do is linked to the tickets it was given, not its folder’s branch', async () => {
   const s = await standIn();
   // A tracker of its own, so nothing is known from the tests before.
