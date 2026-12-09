@@ -15,6 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { iconFile } = require('./icons');
+const { icns } = require('../lib/macos-window');
 const { version } = require('../package.json');
 
 const HOME = os.homedir();
@@ -24,22 +25,6 @@ const ICON = path.join(HOME, '.local', 'share', 'icons', 'hicolor', '256x256', '
 const MAC_APP = path.join(HOME, 'Applications', 'Tabherd.app');
 
 const pngIcon = (size) => fs.readFileSync(iconFile(size));
-
-// An .icns file holding PNG images at the sizes macOS uses.
-function icns() {
-  const chunk = (type, data) => {
-    const head = Buffer.alloc(8);
-    head.write(type, 0, 'ascii');
-    head.writeUInt32BE(data.length + 8, 4);
-    return Buffer.concat([head, data]);
-  };
-  const body = Buffer.concat([
-    ['ic07', 128],
-    ['ic08', 256],
-    ['ic09', 512],
-  ].map(([type, size]) => chunk(type, pngIcon(size))));
-  return chunk('icns', body);
-}
 
 // A path in a .desktop file's Exec line, quoted as its spec asks.
 const desktopQuote = (s) => `"${s.replace(/["`$\\]/g, (c) => `\\${c}`)}"`;

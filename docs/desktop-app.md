@@ -114,7 +114,8 @@ The server's files go in as bundle resources: the same list `build-release.js` s
   - `com.apple.security.cs.allow-jit` and `com.apple.security.cs.allow-unsigned-executable-memory`, for V8 in the Node sidecar.
   - `com.apple.security.automation.apple-events`, with an `NSAppleEventsUsageDescription` in `Info.plist`. Tabherd drives Terminal, iTerm2 and Ghostty with `osascript`. Without this entitlement, the hardened runtime blocks it.
 - macOS's Automation prompt then names Tabherd, not the browser or terminal it was started from.
-- **Homebrew:** the tap gets a cask for the signed `.dmg`. The formula stays for anyone who wants `tabherd` with a browser window (*decision 3*).
+- **Homebrew:** the tap gets a cask for the signed `.dmg`. The formula stays for anyone who wants `tabherd` without the app (*decision 3*).
+- **Without the app** (Homebrew, the `tar.gz`, npm, and Intel Macs), `tabherd` opens the desktop app if it's installed, for the dashboard on port 4317. Otherwise it opens a window of its own: `lib/macos-window.js` has `osacompile` make a stay-open applet, `~/.tabherd/Tabherd.app`, from `lib/macos-window-app.js`, a JavaScript for Automation script that puts the page in WKWebView. It gets its own bundle identifier, local networking under App Transport Security and Tabherd's icon, and is signed ad hoc again. It's made again only when its script, the address or the icon changes. Every Mac has the tools, so nothing is built or signed in a release, and it works on Intel too. It gives the page `tabherdApp.setOnTop`, keeps the system's title bar, and opens links in the default browser. Opening it again brings its window forward. `npm run check-macos-window` checks it with a stand-in page, as the macOS window workflow does on a runner.
 
 ### Linux
 
