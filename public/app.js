@@ -86,6 +86,10 @@ const FILTER_STATUSES = { needs: tr('Needs you'), working: tr('Working'), shell:
 const filterStatus = (x) => (x.status === 'shell' ? 'shell' : status(x).group);
 // The ticket statuses a filter can pick: the dashboard's groups for them, or none.
 const FILTER_TICKETS = { todo: tr('To do'), progress: tr('In progress'), done: tr('Done'), closed: tr('Cancelled'), none: tr('No ticket') };
+// Whether a card has a ticket that's blocked, waiting on others, whatever its
+// status.
+const FILTER_BLOCKED = { blocked: tr('Blocked'), unblocked: tr('Not blocked') };
+const blockedState = (x) => ((x.tickets || []).some((t) => t.blocked) ? 'blocked' : 'unblocked');
 // A card's tickets' status: its least finished ticket's, so a card is done
 // only once all its tickets are. Cancelled counts as finished, without being done.
 const ticketStatus = (x) => {
@@ -1240,6 +1244,7 @@ function card(a) {
       el('span', { class: `badge s-${a.status}`, title: st.hint }, el('span', { class: 'dot' }), st.label),
       since(a.statusSince),
       priorityTag(a, false),
+      blockedTag(a.tickets),
       el('span', { class: 'spacer' }),
       groupChip(a, a.cwd),
       appTag(a),
@@ -1300,16 +1305,40 @@ function priorityTag(x, isTodo) {
   return el('span', { class: `prio-tag p-${priority}${ticket ? '' : ' by-hand'}`, title }, priorityIcon(priority), PRIORITIES[priority]);
 }
 
+// Why a ticket is blocked, waiting on others: the unfinished tickets that
+// block it, or GitHub's count of them, and its status if Settings → Tickets
+// ticks it as blocked. Empty if it isn't.
+function blockedReasons(t) {
+  if (!t.blocked) return [];
+  const reasons = [];
+  if (t.blockedBy?.length) reasons.push(tr('Blocked by {keys}', { keys: t.blockedBy.join(', ') }));
+  else if (t.blockers) reasons.push(trn(t.blockers, 'Blocked by {n} open issue', 'Blocked by {n} open issues'));
+  if (!t.blockers) reasons.push(tr('Blocked: Settings → Tickets ticks {status} as blocked', { status: t.status }));
+  return reasons;
+}
+
+const blockedMark = () => el('span', { class: 'blocked-mark', 'aria-hidden': 'true' });
+
+// At the top of a card whose tickets include one that's blocked, saying
+// which and why on hover.
+function blockedTag(list) {
+  const blocked = (list || []).filter((t) => t.blocked);
+  if (!blocked.length) return null;
+  const tip = [tr('Waiting on others'), ...blocked.map((t) => `${ticketKey(t)}: ${blockedReasons(t).join('; ')}`)].join('\n');
+  return el('span', { class: 'tag blocked', title: tip }, blockedMark(), tr('Blocked'));
+}
+
 // A ticket's chip: its key and status, with a dot in its status group's
-// colour and its priority's mark, opening the ticket. Its title, priority,
-// assignee and tracker show on hover.
+// colour, its priority's mark and, if it's blocked, a no-entry mark, opening
+// the ticket. Its title, priority, assignee, tracker and what blocks it show
+// on hover.
 function ticketChip(t, remove) {
   const priority = t.priorityName || PRIORITIES[t.priority];
-  const tip = [t.title, priority ? tr('Priority: {priority}', { priority }) : null, t.assignee ? tr('Assigned to {name}', { name: t.assignee }) : null, t.trackerName].filter(Boolean).join('\n');
-  const label = [el('span', { class: 'ticket-dot' }), priorityIcon(t.priority), `${ticketKey(t)} · ${t.status}`];
+  const tip = [t.title, ...blockedReasons(t), priority ? tr('Priority: {priority}', { priority }) : null, t.assignee ? tr('Assigned to {name}', { name: t.assignee }) : null, t.trackerName].filter(Boolean).join('\n');
+  const label = [el('span', { class: 'ticket-dot' }), priorityIcon(t.priority), t.blocked ? blockedMark() : null, `${ticketKey(t)} · ${t.status}`];
   return el(
     'span',
-    { class: `ticket t-${t.category}` },
+    { class: `ticket t-${t.category}${t.blocked ? ' blocked' : ''}` },
     t.url ? el('a', { href: t.url, target: '_blank', rel: 'noopener noreferrer', title: tip }, label) : el('span', { title: tip }, label),
     remove ? el('button', { type: 'button', class: 'ticket-x', title: tr('Take {key} off this card', { key: ticketKey(t) }), 'aria-label': tr('Take {key} off this card', { key: ticketKey(t) }), onclick: () => remove(t) }, '✕') : null,
   );
@@ -1495,6 +1524,7 @@ function todoCard(t) {
       el('span', { class: `badge s-todo${t.starting ? ' starting' : ''}` }, el('span', { class: 'dot' }), t.starting ? tr('Starting') : tr('To-do')),
       since(t.starting ? t.startedAt : t.createdAt),
       priorityTag(t, true),
+      blockedTag(t.tickets),
       el('span', { class: 'spacer' }),
       groupChip(t, t.cwd || snap?.todoStartsIn),
       // The app it will start, once there's a choice.
@@ -1991,6 +2021,7 @@ function matchesFilter(f, x, isTodo) {
   if (f.apps.length && !f.apps.includes(x.app || 'claude')) return false;
   if (f.groups.length && !f.groups.includes(x.group || 'none')) return false;
   if (f.tickets.length && !manual && !f.tickets.includes(ticketStatus(x))) return false;
+  if (f.blocked?.length && !manual && !f.blocked.includes(blockedState(x))) return false;
   if (f.priorities?.length && !f.priorities.includes(cardPriority(x, isTodo) || 'none')) return false;
   if (f.text) {
     const words = [x.name, x.title, x.cwd, x.where].filter(Boolean).join(' ').toLowerCase();
@@ -2009,6 +2040,7 @@ function describeFilter(f) {
     f.apps.length ? or(f.apps, (a) => APPS[a]) : null,
     f.groups.length ? tr('in {groups}', { groups: or(f.groups, (g) => (g === 'none' ? tr('no group') : groupDef(g)?.name)) }) : null,
     f.tickets.length ? tr('ticket: {statuses}', { statuses: or(f.tickets, (s) => FILTER_TICKETS[s]) }) : null,
+    f.blocked?.length ? or(f.blocked, (b) => FILTER_BLOCKED[b]) : null,
     f.priorities?.length ? tr('priority: {priorities}', { priorities: or(f.priorities, (p) => FILTER_PRIORITIES[p]) }) : null,
     f.text ? `“${f.text}”` : null,
     // Both kinds of to-do are all of them.
@@ -2026,8 +2058,9 @@ function chooseFilter(id) {
 
 // Each tab with how many cards it shows, amber when one of them needs you.
 function renderFilterTabs(agents, todos) {
-  // A filter that picks tickets' statuses waits for a tracker to read them from.
-  const filters = (snap.filters || []).filter((f) => !f.tickets.length || snap.trackerCount);
+  // A filter that picks tickets' statuses, or whether one is blocked, waits
+  // for a tracker to read them from.
+  const filters = (snap.filters || []).filter((f) => !(f.tickets.length || f.blocked?.length) || snap.trackerCount);
   if (filter !== 'all' && !filters.some((f) => f.id === filter)) filter = 'all';
   const nav = $('filters');
   const tabs = [{ id: 'all', name: tr('All') }, ...filters];
@@ -2140,6 +2173,7 @@ function filterFromForm() {
     apps: ticked('filter-apps'),
     groups: ticked('filter-groups'),
     tickets: ticked('filter-tickets'),
+    blocked: ticked('filter-blocked'),
     priorities: ticked('filter-priorities'),
     text: $('filter-text').value.replace(/\s+/g, ' ').trim(),
     todos: $('filter-todos').checked,
@@ -2173,6 +2207,8 @@ function editFilter(f) {
   // Tickets' statuses, once there's a tracker to read them from.
   $('filter-tickets-field').hidden = !snap?.trackerCount && !f?.tickets.length;
   filterChecks($('filter-tickets'), Object.entries(FILTER_TICKETS), f?.tickets || []);
+  $('filter-blocked-field').hidden = !snap?.trackerCount && !f?.blocked?.length;
+  filterChecks($('filter-blocked'), Object.entries(FILTER_BLOCKED), f?.blocked || []);
   // Priorities can be set by hand, so they're there without a tracker.
   filterChecks($('filter-priorities'), Object.entries(FILTER_PRIORITIES), f?.priorities || []);
   $('filter-text').value = f?.text || '';
@@ -4126,29 +4162,39 @@ function openTrackerDialog(t = null) {
   $('tracker-import-folder').placeholder = shortPath(serverSettings?.todoStartFolder || repoData?.root || '');
   trackerStatuses = null;
   $('tracker-statuses').replaceChildren();
+  $('tracker-blocked').replaceChildren();
   showTrackerFields();
   $('tracker-dialog').showModal();
   $('tracker-name').focus();
   if (t && t.type !== 'github') loadTrackerStatuses(t);
 }
 
-// Asks a saved tracker for its statuses and ticks each one it imports from:
-// all of them, unless some were unticked before.
+// Asks a saved tracker for its statuses, and ticks each one it imports from,
+// all of them unless some were unticked before, and each its tickets are
+// blocked in.
 async function loadTrackerStatuses(t) {
-  $('tracker-statuses-note').textContent = tr('Asking it for its statuses…');
+  const notes = (text) => {
+    $('tracker-statuses-note').textContent = text;
+    $('tracker-blocked-note').textContent = text;
+  };
+  notes(tr('Asking it for its statuses…'));
   try {
     const r = await api('/api/tickets/trackers/statuses', { id: t.id });
     if (editingTracker !== t) return;
     trackerStatuses = r.statuses;
+    const options = r.statuses.map((s) => [s.name, s.name]);
     filterChecks(
       $('tracker-statuses'),
-      r.statuses.map((s) => [s.name, s.name]),
+      options,
       r.statuses.map((s) => s.name).filter((name) => !t.skipStatuses.includes(name)),
     );
-    $('tracker-statuses-note').textContent = r.statuses.length ? tr("Tickets in a status you untick aren't imported, and to-dos already imported from one, not yet started, are hidden. Once a ticket moves to a ticked status, its to-do comes in or shows again.") : tr('It has no statuses to choose from.');
+    filterChecks($('tracker-blocked'), options, t.blockedStatuses || []);
+    if (!r.statuses.length) return notes(tr('It has no statuses to choose from.'));
+    $('tracker-statuses-note').textContent = tr("Tickets in a status you untick aren't imported, and to-dos already imported from one, not yet started, are hidden. Once a ticket moves to a ticked status, its to-do comes in or shows again.");
+    $('tracker-blocked-note').textContent = tr('A card whose ticket is in a ticked status says Blocked, as does one whose ticket another unfinished ticket blocks.');
   } catch (err) {
     if (editingTracker !== t) return;
-    $('tracker-statuses-note').textContent = tr("Couldn't list its statuses: {problem}", { problem: err.message });
+    notes(tr("Couldn't list its statuses: {problem}", { problem: err.message }));
   }
 }
 
@@ -4160,6 +4206,19 @@ function skippedStatuses() {
   const listed = trackerStatuses.map((s) => s.name);
   const unticked = [...$('tracker-statuses').querySelectorAll('input:not(:checked)')].map((i) => i.value);
   return [...unticked, ...before.filter((name) => !listed.includes(name))];
+}
+
+// The statuses its tickets are blocked in: those ticked, and any ticked
+// before that the tracker didn't list this time. Until it's listed them,
+// what was saved; a new tracker gets its type's own, Zendesk's Pending and
+// On-hold.
+function blockedStatusNames() {
+  if (!editingTracker) return undefined;
+  const before = editingTracker.blockedStatuses || [];
+  if (!trackerStatuses) return before;
+  const listed = trackerStatuses.map((s) => s.name);
+  const ticked = [...$('tracker-blocked').querySelectorAll('input:checked')].map((i) => i.value);
+  return [...ticked, ...before.filter((name) => !listed.includes(name))];
 }
 
 // Only the fields the chosen type uses.
@@ -4180,6 +4239,9 @@ function showTrackerFields() {
   // tracker lists its statuses once it's saved and signed in.
   $('tracker-statuses-field').hidden = !$('tracker-import').checked || type === 'github';
   if (!editingTracker) $('tracker-statuses-note').textContent = tr('Save it, then edit it to choose which statuses it imports from.');
+  // GitHub's issues are blocked only by other issues.
+  $('tracker-blocked-field').hidden = type === 'github';
+  if (!editingTracker) $('tracker-blocked-note').textContent = tr('Save it, then edit it to choose which statuses its tickets are blocked in.');
 }
 $('tracker-type').addEventListener('change', showTrackerFields);
 $('tracker-auth').addEventListener('change', showTrackerFields);
@@ -4202,6 +4264,7 @@ $('tracker-form').addEventListener('submit', async (e) => {
     importFolder: $('tracker-import-folder').value,
     skipStatuses: $('tracker-type').value === 'github' ? [] : skippedStatuses(),
     minPriority: $('tracker-min-priority').value,
+    blockedStatuses: $('tracker-type').value === 'github' ? [] : blockedStatusNames(),
     // Left empty while editing, the saved token is kept.
     ...(token || !editingTracker ? { token } : {}),
   };

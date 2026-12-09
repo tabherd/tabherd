@@ -577,6 +577,13 @@ button.ticket-add:hover { color: var(--accent); }
 .prio-tag.by-hand { color: var(--text); }
 .prio-tag.p-urgent { color: var(--danger); }
 
+/* Blocked, waiting on others: a no-entry mark on the ticket's chip, and a
+   tag at the top of its card */
+
+.blocked-mark { width: 9px; height: 9px; border-radius: 50%; flex: none; background: linear-gradient(#fff, #fff) center / 5px 1.5px no-repeat, var(--danger-fill); }
+.ticket.blocked { border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.tag.blocked { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+
 /* Complete's dialog, for a session with tickets: each ticket's comment and move */
 
 #complete-dialog { width: min(600px, calc(100vw - 32px)); }

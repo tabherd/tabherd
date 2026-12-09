@@ -58,6 +58,18 @@ function standIn() {
       if (req.url.startsWith('/jira/rest/api/3/issue/ABC-1?')) {
         return reply(200, { key: 'ABC-1', fields: { summary: 'Fix the login', status: { name: 'In Review', statusCategory: { key: 'indeterminate' } }, assignee: { displayName: 'Ada' }, description: ADF } });
       }
+      // Blocked by ABC-4, which isn't done; not by ABC-5, which is; and
+      // blocking ABC-6, which doesn't block it.
+      if (req.url.startsWith('/jira/rest/api/3/issue/ABC-3?')) {
+        const link = (name, inward, outward, side, key, category) => ({ type: { name, inward, outward }, [side]: { key, fields: { status: { statusCategory: { key: category } } } } });
+        const issuelinks = [
+          link('Blocks', 'is blocked by', 'blocks', 'inwardIssue', 'ABC-4', 'indeterminate'),
+          link('Blocks', 'is blocked by', 'blocks', 'inwardIssue', 'ABC-5', 'done'),
+          link('Blocks', 'is blocked by', 'blocks', 'outwardIssue', 'ABC-6', 'new'),
+          link('Relates', 'relates to', 'relates to', 'inwardIssue', 'ABC-7', 'new'),
+        ];
+        return reply(200, { key: 'ABC-3', fields: { summary: 'Ship it', status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } }, assignee: null, issuelinks } });
+      }
       if (req.url.startsWith('/jira/rest/api/3/issue/')) return reply(404, { errorMessages: ['Issue does not exist'] });
       // Data Center: version 2, with its description as text.
       if (req.url.startsWith('/dc/rest/api/2/issue/OPS-7?')) {
@@ -68,6 +80,12 @@ function standIn() {
         if (variables.id === 'ENG-42') {
           const issue = { identifier: 'ENG-42', title: 'Tidy the CSS', url: 'https://linear.app/acme/issue/ENG-42/tidy', state: { name: 'Done', type: 'completed' }, assignee: null };
           return reply(200, { data: { issue: query.includes('description') ? { ...issue, description: '## Why\r\n\r\nIt is **messy**.' } : issue } });
+        }
+        // Blocked by ENG-49, which has started; not by ENG-48, which is done.
+        if (variables.id === 'ENG-50') {
+          const relation = (type, identifier, state) => ({ type, issue: { identifier, state: { type: state } } });
+          const inverseRelations = { nodes: [relation('blocks', 'ENG-49', 'started'), relation('blocks', 'ENG-48', 'completed'), relation('related', 'ENG-47', 'started')] };
+          return reply(200, { data: { issue: { identifier: 'ENG-50', title: 'Launch', url: 'https://linear.app/acme/issue/ENG-50/launch', state: { name: 'Todo', type: 'unstarted' }, assignee: null, inverseRelations } } });
         }
         return reply(200, { data: null, errors: [{ message: 'Entity not found: Issue', extensions: { type: 'invalid input' } }] });
       }
@@ -82,6 +100,8 @@ function standIn() {
 trackers.useGh(async (args) => {
   if (args[1] === 'repos/octo/app/issues/12') return { ok: true, stdout: JSON.stringify({ number: 12, title: 'Crash on start', body: 'It crashes.\r\n', state: 'closed', state_reason: 'not_planned', html_url: 'https://github.com/octo/app/issues/12', assignee: { login: 'octocat' } }) };
   if (args[1] === 'repos/octo/app/issues/13') return { ok: true, stdout: JSON.stringify({ number: 13, title: 'Add dark mode', state: 'closed', html_url: 'https://github.com/octo/app/pull/13', pull_request: { merged_at: '2026-11-01T00:00:00Z' } }) };
+  // Blocked by two open issues, and one closed.
+  if (args[1] === 'repos/octo/app/issues/14') return { ok: true, stdout: JSON.stringify({ number: 14, title: 'Release', state: 'open', issue_dependencies_summary: { blocked_by: 2, total_blocked_by: 3, blocking: 0, total_blocking: 0 } }) };
   return { ok: false, stdout: '', stderr: 'gh: Not Found (HTTP 404)' };
 });
 
@@ -343,6 +363,59 @@ test('a to-do is linked to the tickets it was given, not its folder’s branch',
   }
 });
 
+test('a ticket says which unfinished tickets block it', async () => {
+  const s = await standIn();
+  trackers.endpoints.linear = `${s.base}/linear`;
+  try {
+    const jira = { id: '66666666-6666-4666-8666-666666666666', type: 'jira', name: 'Jira', url: `${s.base}/jira`, email: 'me@example.com', token: 't', prefixes: [] };
+    const blocked = (r) => [r.ticket.blockers, r.ticket.blockedBy];
+    assert.deepEqual(blocked(await trackers.read(jira, 'ABC-3')), [1, ['ABC-4']], 'not by one done, one it blocks, or one it relates to');
+    assert.match(s.asked.find((a) => a.url.startsWith('/jira/rest/api/3/issue/ABC-3?')).url, /fields=summary,status,priority,assignee,issuelinks/);
+    assert.ok(!('blockers' in (await trackers.read(jira, 'ABC-1')).ticket), 'none, none said');
+    const linear = { id: '77777777-7777-4777-8777-777777777777', type: 'linear', name: 'Linear', token: 'lin', prefixes: [] };
+    assert.deepEqual(blocked(await trackers.read(linear, 'ENG-50')), [1, ['ENG-49']], 'not by one done, or one only related');
+    assert.match(JSON.parse(s.asked.find((a) => a.url === '/linear').body).query, /inverseRelations\(first: 50\) \{ nodes \{ type issue \{ identifier state \{ type \} \} \} \}/);
+    const gh = { id: '88888888-8888-4888-8888-888888888888', type: 'github', name: 'GitHub', prefixes: [] };
+    assert.deepEqual(blocked(await trackers.read(gh, 'octo/app#14')), [2, undefined], 'GitHub counts the open ones, without naming them');
+  } finally {
+    s.server.close();
+  }
+});
+
+test("a chip is blocked by an unfinished ticket, or in a status its tracker ticks as blocked, until it's finished", async () => {
+  const s = await standIn();
+  trackers.endpoints.linear = `${s.base}/linear`;
+  const jira = { ...trackers.save([], { type: 'jira', name: 'Jira', url: `${s.base}/jira`, email: 'me@example.com', token: 't' }).tracker, blockedStatuses: ['In Review'] };
+  const linear = { ...trackers.save([], { type: 'linear', name: 'Linear', token: 'lin' }).tracker, blockedStatuses: ['Done'] };
+  const zendesk = trackers.save([], { type: 'zendesk', name: 'Support', url: `${s.base}/zd`, email: 'me@example.com', token: 'z' }).tracker;
+  const gh = trackers.save([], { type: 'github', name: 'GitHub' }).tracker;
+  const list = [jira, linear, zendesk, gh];
+  tickets.useTrackers(() => list);
+  try {
+    const todo = { cwd: repo(), ticketRefs: tickets.parse('ABC-1, ABC-3, ENG-42, ENG-50, Zendesk 4567, octo/app#12, octo/app#14') };
+    tickets.forTodo(todo);
+    await tickets.settled();
+    assert.deepEqual(
+      tickets.forTodo(todo).map((x) => [x.key, Boolean(x.blocked)]),
+      [
+        ['ABC-1', true],
+        ['ABC-3', true],
+        ['ENG-42', false],
+        ['ENG-50', true],
+        ['#4567', true],
+        ['octo/app#12', false],
+        ['octo/app#14', true],
+      ],
+      "In Review is ticked; ENG-42 is done, though Done is ticked; Zendesk's Pending is ticked at first; #12 is closed",
+    );
+    jira.blockedStatuses = [];
+    assert.equal(tickets.forTodo(todo)[0].blocked, undefined, 'unticked, at once, with nothing looked up again');
+  } finally {
+    s.server.close();
+    tickets.useTrackers(() => []);
+  }
+});
+
 test('a ticket pasted as a new to-do’s title fills it in, with its description', async () => {
   const s = await standIn();
   trackers.endpoints.linear = `${s.base}/linear`;
@@ -371,7 +444,7 @@ test('a ticket pasted as a new to-do’s title fills it in, with its description
         trackerName: 'Jira',
       },
     });
-    assert.ok(s.asked.some((a) => a.url.endsWith('?fields=summary,status,priority,assignee,description')), 'its description is asked for');
+    assert.ok(s.asked.some((a) => a.url.endsWith('?fields=summary,status,priority,assignee,issuelinks,description')), 'its description is asked for');
     assert.deepEqual(
       tickets.forTodo({ cwd: null, ticketRefs: tickets.parse(link) }).map((x) => x.key),
       ['ABC-1'],
