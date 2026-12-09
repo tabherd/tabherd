@@ -303,6 +303,14 @@
   'From its ticket, if it has one': 'La de su ticket, si tiene',
   'Priority: {priority}': 'Prioridad: {priority}',
   'Priority: {priority}, set by hand': 'Prioridad: {priority}, puesta a mano',
+  // A ticket that's blocked, waiting on others.
+  Blocked: 'Bloqueado',
+  'Waiting on others': 'Esperando a otros',
+  'Not blocked': 'No bloqueado',
+  'Blocked by {keys}': 'Bloqueado por {keys}',
+  'Blocked by {n} open issue': 'Bloqueado por {n} issue abierto',
+  'Blocked by {n} open issues': 'Bloqueado por {n} issues abiertos',
+  'Blocked: Settings → Tickets ticks {status} as blocked': 'Bloqueado: Ajustes → Tickets marca {status} como bloqueado',
   'Claude accounts': 'Cuentas de Claude',
   'Claude Code keeps each account it signs in to in a folder of its own, chosen with <code>CLAUDE_CONFIG_DIR</code>. Sessions in the default folder get cards. Choose more folders to watch them too.':
     'Claude Code guarda cada cuenta con la que inicia sesión en una carpeta propia, elegida con <code>CLAUDE_CONFIG_DIR</code>. Las sesiones de la carpeta predeterminada tienen tarjeta. Elige más carpetas para seguirlas también.',
@@ -553,6 +561,10 @@
   'It has no statuses to choose from.': 'No tiene estados entre los que elegir.',
   "Couldn't list its statuses: {problem}": 'No se pudieron listar sus estados: {problem}',
   'Save it, then edit it to choose which statuses it imports from.': 'Guárdalo y luego edítalo para elegir desde qué estados importa.',
+  'Blocked in these statuses': 'Bloqueados en estos estados',
+  'A card whose ticket is in a ticked status says Blocked, as does one whose ticket another unfinished ticket blocks.':
+    'Una tarjeta cuyo ticket está en un estado marcado dice Bloqueado, igual que una cuyo ticket está bloqueado por otro ticket sin terminar.',
+  'Save it, then edit it to choose which statuses its tickets are blocked in.': 'Guárdalo y luego edítalo para elegir en qué estados se bloquean sus tickets.',
   'Import every (minutes)': 'Importar cada (minutos)',
   "Trackers with Import on make a to-do of each ticket assigned to you that isn't done, once. A to-do you change or delete isn't made again.":
     'Los gestores con Importar activado crean una tarea de cada ticket asignado a ti que no esté hecho, una sola vez. Una tarea que cambies o borres no se vuelve a crear.',

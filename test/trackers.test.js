@@ -292,6 +292,16 @@ test('a tracker keeps the statuses Settings unticked, so a new status is importe
   assert.deepEqual(trackers.cleanList([{ ...some, skipStatuses: undefined }])[0].skipStatuses, [], 'one saved before there were any is left as it was');
 });
 
+test("a tracker's tickets are blocked in the statuses Settings ticks, Zendesk's Pending and On-hold at first", () => {
+  assert.deepEqual(trackers.save([], JIRA).tracker.blockedStatuses, [], 'none at first');
+  assert.deepEqual(trackers.save([], { ...JIRA, blockedStatuses: [' Blocked ', 'On Hold', 'Blocked'] }).tracker.blockedStatuses, ['Blocked', 'On Hold'], 'trimmed, each once');
+  const zd = { type: 'zendesk', name: 'Z', url: 'https://example.zendesk.com', email: 'me@example.com', token: 'z' };
+  assert.deepEqual(trackers.save([], zd).tracker.blockedStatuses, ['Pending', 'Hold'], 'waiting on the requester, or a third party');
+  assert.deepEqual(trackers.save([], { ...zd, blockedStatuses: [] }).tracker.blockedStatuses, [], 'unticked, they stay unticked');
+  assert.deepEqual(trackers.save([], { type: 'github', name: 'GitHub', blockedStatuses: ['Open'] }).tracker.blockedStatuses, [], 'GitHub is blocked only by other issues');
+  for (const bad of [[''], ['x'.repeat(101)], 'Blocked']) assert.match(trackers.save([], { ...JIRA, blockedStatuses: bad }).error, /Tick at most 200 statuses as blocked/);
+});
+
 test("an import leaves out the tickets in a status that's unticked", async () => {
   const s = await searchStandIn();
   trackers.endpoints.linear = `${s.base}/linear`;
