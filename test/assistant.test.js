@@ -35,7 +35,8 @@ function fakeVscode(dataDir) {
 }
 
 test('a profile is named after its account', () => {
-  assert.equal(profiles.profileName('C:\\Users\\a\\.claude-work'), 'Claude: work');
+  // An account's folder, with this computer's separators, as Settings has it.
+  assert.equal(profiles.profileName(path.join(os.homedir(), '.claude-work')), 'Claude: work');
   assert.equal(profiles.profileName('/home/a/.claude'), 'Claude: default');
 });
 
