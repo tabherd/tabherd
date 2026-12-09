@@ -5,7 +5,7 @@ description = "Tabherd: a dashboard for your coding agents, in a window of its o
 license = "GPL-3.0-or-later"
 repository = "https://github.com/tabherd/tabherd"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.92"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
