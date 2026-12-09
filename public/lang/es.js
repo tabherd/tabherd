@@ -435,6 +435,8 @@
   'Colour-blind': 'Daltonismo',
   'Colour-blind shows Working in blue and Needs you in orange, which red-green colour blindness keeps apart, and gives each status a shape of its own: a dot, a triangle, a ring and a square.':
     'Daltonismo muestra Trabajando en azul y Te necesita en naranja, que el daltonismo rojo-verde distingue bien, y da a cada estado una forma propia: un punto, un triángulo, un anillo y un cuadrado.',
+  "Tickets' dots get shapes too: a ring for To do, half full for In progress, full for Done, and struck through for Cancelled.":
+    'Los puntos de los tickets también tienen forma: un anillo para Por hacer, medio lleno para En curso, lleno para Hecho y tachado para Cancelado.',
   'To-do order': 'Orden de las tareas',
   'By ticket status': 'Por estado del ticket',
   'Oldest first': 'Más antiguas primero',

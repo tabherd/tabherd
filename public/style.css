@@ -547,6 +547,13 @@ main { padding: 20px 24px 48px; }
 .t-progress .ticket-dot { background: var(--accent); }
 .t-done .ticket-dot { background: var(--busy); }
 .t-closed .ticket-dot { background: var(--muted); }
+/* With colour-blind status colours, a shape for each ticket status as well,
+   as Linear draws them: a ring for To do, half full for In progress, full for
+   Done, and struck through for Cancelled. Done's blue is In progress's, and
+   To do's and Cancelled's greys are close. */
+:root[data-colors="color-blind"] .t-todo .ticket-dot { background: none; box-shadow: inset 0 0 0 1.5px var(--idle); }
+:root[data-colors="color-blind"] .t-progress .ticket-dot { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--accent); }
+:root[data-colors="color-blind"] .t-closed .ticket-dot { background: linear-gradient(135deg, transparent 40%, var(--muted) 40% 60%, transparent 60%); box-shadow: inset 0 0 0 1.5px var(--muted); }
 .t-done > a, .t-closed > a { color: var(--muted); }
 .ticket-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 6px 0 0; font-size: 11px; line-height: 1; }
 .ticket-x:hover { color: var(--danger); }
