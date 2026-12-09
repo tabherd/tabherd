@@ -52,7 +52,7 @@ test('filters saved before Manual to-dos show the to-dos written by hand whereve
 
 test('a filter is cleaned as it is saved', () => {
   const r = filters.setFilters([
-    { name: '  Work   stuff ', statuses: ['needs', 'busy', 'shell', 'needs'], apps: ['codex', 'emacs'], groups: ['abc', 'none', 7], tickets: ['done', 'merged', 'none', 'done'], todos: 'yes', manualTodos: 1, text: '  api  ' },
+    { name: '  Work   stuff ', statuses: ['needs', 'busy', 'shell', 'needs'], apps: ['codex', 'emacs'], groups: ['abc', 'none', 7], tickets: ['done', 'merged', 'none', 'done'], priorities: ['urgent', 'medium', 'high', 'urgent', 'none'], todos: 'yes', manualTodos: 1, text: '  api  ' },
   ]);
   assert.ok(r.ok, r.error);
   const [f] = r.filters;
@@ -62,6 +62,7 @@ test('a filter is cleaned as it is saved', () => {
   assert.deepEqual(f.apps, ['codex']);
   assert.deepEqual(f.groups, ['abc', 'none']);
   assert.deepEqual(f.tickets, ['done', 'none'], 'only the ticket statuses there are, once each');
+  assert.deepEqual(f.priorities, ['urgent', 'high', 'none'], 'only the priorities there are, once each');
   assert.equal(f.todos, false, 'to-dos only when asked for with true');
   assert.equal(f.manualTodos, false, 'manual to-dos too');
   assert.equal(f.text, 'api');
@@ -90,6 +91,8 @@ function pageFunctions() {
   const lift = (re) => app.match(re)[0];
   const code = [
     lift(/^const ticketStatus = [\s\S]*?^};$/m),
+    lift(/^const PRIORITY_ORDER = .*$/m),
+    lift(/^function cardPriority\([\s\S]*?^}$/m),
     lift(/^function matchesFilter\([\s\S]*?^}$/m),
     lift(/^function describeFilter\([\s\S]*?^}$/m),
     '({ matchesFilter, describeFilter })',
@@ -100,6 +103,7 @@ function pageFunctions() {
     anyOf: new Intl.ListFormat('en', { type: 'disjunction' }),
     FILTER_STATUSES: { needs: 'Needs you', idle: 'Idle' },
     FILTER_TICKETS: { todo: 'To do', progress: 'In progress', done: 'Done', closed: 'Cancelled', none: 'No ticket' },
+    FILTER_PRIORITIES: { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low', none: 'No priority' },
     APPS: {},
     groupDef: () => null,
   });
@@ -127,6 +131,22 @@ test('a to-do with tickets shows where the filter shows to-dos, going by its tic
   assert.equal(matches(todoFilter, { ticketRefs: [{ key: 'HYD-1' }], tickets: [] }, true), false, 'a ticket not looked up yet is not no ticket');
   assert.equal(matches(todoFilter, { status: 'idle' }, false), false, 'a session with no ticket is still left out');
   assert.equal(matches(todoFilter, { status: 'idle', ...ticket('progress') }, false), true);
+});
+
+test("a card's priority is its to-do's, set by hand, else its most pressing ticket's", () => {
+  const { matchesFilter: matches, describeFilter: describe } = pageFunctions();
+  const pressing = { ...todoFilter, statuses: [], tickets: [], priorities: ['urgent', 'high'] };
+  const chips = (...priorities) => ({ ticketRefs: [{ key: 'HYD-1' }], tickets: priorities.map((priority, i) => ({ key: `HYD-${i}`, category: 'todo', priority })) });
+  assert.equal(matches(pressing, chips('low', 'high'), true), true, 'its most pressing ticket');
+  assert.equal(matches(pressing, chips('low', undefined), true), false);
+  assert.equal(matches(pressing, { ...chips('low'), priority: 'urgent' }, true), true, 'set by hand, ahead of its tickets');
+  assert.equal(matches(pressing, { ...chips('urgent'), priority: 'low' }, true), false, 'even when lower');
+  assert.equal(matches(pressing, { ...handWritten, priority: 'high' }, true), true, 'written by hand, with a priority');
+  assert.equal(matches(pressing, { status: 'idle', ...chips('normal'), todo: { priority: 'urgent' } }, false), true, "a session goes by its to-do's");
+  assert.equal(matches(pressing, { status: 'idle', ...chips('urgent'), priority: 'low' }, false), true, "a session's own fields aren't a to-do's");
+  assert.equal(matches({ ...pressing, priorities: ['none'] }, handWritten, true), true, 'no priority');
+  assert.equal(matches({ ...pressing, priorities: [] }, chips('low'), true), true, 'none ticked, any');
+  assert.equal(describe({ ...pressing, todos: false, manualTodos: false }), 'Any status, priority: Urgent or High');
 });
 
 test('a filter says which to-dos it shows', () => {

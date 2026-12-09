@@ -60,7 +60,7 @@ Each one is looked up. One that doesn't exist isn't linked. A key without a trac
 
 ## What shows
 
-- **Card:** a row of chips under the folder, beside the pull request links: `ABC-123 · In progress`, with a dot in the status's colour. Hovering shows the title and assignee, and clicking opens the ticket. Then **+ Ticket**.
+- **Card:** a row of chips under the folder, beside the pull request links: `ABC-123 · In progress`, with a dot in the status's colour and the ticket's priority as bars (or a red ! for Urgent). Hovering shows the title, the priority as the tracker names it, and the assignee, and clicking opens the ticket. Then **+ Ticket**.
 - **History:** the same chips on each closed session, as they were when it closed. History's filter finds sessions by ticket key.
 - **To-do order** (built 2026-12-04, from the owner's answers): to-dos are sorted by their tickets' status unless Settings → Appearance says *Oldest first*, kept in the browser. To-dos without a ticket come first, then those whose ticket is in progress, to do, done and closed. Within each group, furthest along first: a Linear ticket by its state's type (started, unstarted, backlog, triage) and its `position` in the team's workflow, other trackers' by their group; then by status name, so the same statuses sit together, then oldest first. A to-do with several tickets goes by its least finished one. The server ranks each to-do (`tickets.rank`), and the page compares the ranks.
 - **To-do cards and dialog:** their chips, and a field to add one. Pasting a ticket's link or key as a new to-do's title fills in the title from the ticket, puts its description in the notes if they're empty, and adds the ticket to the to-do's tickets. Only what looks like one ticket is looked up: a ticket link, `ABC-123` or `owner/repo#12`.
@@ -73,6 +73,19 @@ Statuses fall into the dashboard's own groups:
 | **Linear** (state type) | `triage`, `backlog`, `unstarted` | `started` | `completed` | `canceled` |
 | **GitHub** | | `open` | `closed`, reason `completed` | `closed`, reason `not_planned` |
 | **Zendesk** | `new` | `open`, `pending`, `hold` | `solved`, `closed` | |
+
+**Priorities** (built 2026-12-08, from the owner's answers) go into the dashboard's four, most pressing first, as `priority` on the ticket, with the tracker's own name as `priorityName`:
+
+| | Urgent | High | Normal | Low |
+| --- | --- | --- | --- | --- |
+| **Jira** (`priority.name`) | Highest, Blocker, Critical | High, Major | Medium | Low, Lowest, Minor, Trivial |
+| **Linear** (`priority`) | 1 | 2 | 3 | 4 |
+| **GitHub** (a label) | P0, urgent, critical | P1, priority: high, high-priority | P2, priority: medium | P3, P4, priority: low |
+| **Zendesk** (`priority`) | urgent | high | normal | low |
+
+A name that isn't one of these is matched by its first word that is, so Jira's *P1 - High* is High; anything else, and Linear's 0, is no priority. A GitHub label counts only if it says it's a priority (starts with `priority` or `P0`–`P4`, ends in `priority`, or is `urgent` or `critical`), so *low-hanging fruit* isn't Low; with several, the most pressing wins. The third level is called *Normal*, not Medium, as Zendesk has it: Spanish needs *Media* for a priority but *Mediano* for the card size, and the page translates by the English text.
+
+A to-do's **Priority** field sets one by hand (`priority` in todos.json, null to leave it to its tickets), which wins over its tickets', shows at the top of its card, and goes onto its session's card with the to-do. A card's priority is that, or else its most pressing ticket's. **To-do order** gains *By priority*: by priority, none last, then by `tickets.rank`, then oldest first. Urgent to-dos come first in every order (2026-12-09, from the owner's answer), so *By ticket status* and *Oldest first* sort the rest after them (`compareTodos`). **Filters** gain `priorities` (Urgent, High, Normal, Low, or none), an empty list matching any, so filters saved before need no upgrade. A tracker's `minPriority` (*Import from this priority up*, empty for any) leaves less pressing tickets, and those with none, out of an import, unseen, and hides imported to-dos not yet started whose ticket has dropped below it, unless the to-do's priority was set by hand. It's applied to what the search lists, not in the search, so it works the same for all four.
 
 **Filters** can pick cards by these groups, or *No ticket* (built 2026-11-26). To-dos written by hand, saved with no ticket, have nothing for a ticket choice to go by, so they show under a filter only when it ticks *Manual to-dos* (filters.json version 4, PR #102); *Show to-dos* shows those with tickets, by their tickets. A to-do with a ticket not yet looked up isn't written by hand, and goes by its tickets. A card with several tickets goes by its least finished one, closed counting as finished, so it's done only once every ticket is done or closed. **Ticket done**, which picks done and closed, is one of the usual filters, and was added once to filters saved before it. A filter that picks tickets shows once there's a tracker.
 
@@ -135,6 +148,7 @@ Each tracker can import to-dos: every ticket assigned to you that isn't done bec
   - **Never seen, so not lost:** a ticket left out isn't recorded in imported.json, so it's imported once it moves to a ticked status.
   - **What's listed:** Linear lists the states of its prefixes' teams (or every team), not completed, cancelled or duplicate, by name once each, in Linear's order. They're read from `workflowStates` a page of 250 at a time: the owner's workspace has 88 teams and over 1,000 states, and asking for teams with their states in one query is "Query too complex". Jira lists the site's statuses (`GET …/status`), not in the Done category, by name once each, to do first. Zendesk lists New, Open, Pending and Hold. GitHub imports open issues only, so it has none.
   - **To-dos already imported are hidden** (2026-12-04; the owner had also asked, separately, to exclude statuses by hiding their to-dos rather than deleting them). An imported to-do that hasn't been started, whose ticket is now in an unticked status, is left out of the dashboard. It counts as imported as under *Done before it's started*. Its ticket is still looked up, so it shows again once the ticket moves to a ticked status, or the status is ticked again. Nothing is removed by unticking, and a to-do made by hand, or started, always shows.
+  - **A priority to import from** (added 2026-12-08): *Import from this priority up* in the same dialog, for all four types. See *Priorities*, under What shows.
   - **Changing them keeps what's been looked up.** Saving a tracker forgets the tickets it read only when its sign-in changes (address, email, sign-in kind or token), so ticking or unticking a status doesn't make every chip look its ticket up again.
 - **Limits:** to-dos still stop at 200. An import that reaches that stops, and says so.
 - **What it says:** each importing tracker's row in Settings → Tickets says when it last imported and how many to-dos that added, or what went wrong.
