@@ -6,7 +6,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { spawnSync } = require('child_process');
 
 // Herdbell's folder, for the status files below.
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'tabherd-herdbell-'));
@@ -18,8 +17,11 @@ const zed = require('../lib/zed');
 const ID = 'aaaaaaaa-1111-4111-8111-111111111111';
 const OTHER = 'bbbbbbbb-2222-4222-8222-222222222222';
 const FOLDER = path.join(os.tmpdir(), 'work', 'acme', 'api');
-// A process that has exited, as a crashed bell's has.
-const DEAD = spawnSync(process.execPath, ['-e', '']).pid;
+// A process ID no process has, as a crashed bell's file gives: higher than
+// any system gives out, as Linux's stop at 2^22, macOS's at 99999 and
+// Windows' below 2^26. A process that has exited won't do: its ID can be
+// given to another before the tests below read it, as Windows does in seconds.
+const DEAD = 2 ** 30;
 
 // A status file as a bell writes it, with this test as the bell's process.
 const status = (more = {}) => ({
