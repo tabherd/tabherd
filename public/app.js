@@ -1239,7 +1239,7 @@ function card(a) {
       { class: 'card-head' },
       el('span', { class: `badge s-${a.status}`, title: st.hint }, el('span', { class: 'dot' }), st.label),
       since(a.statusSince),
-      priorityTag(a.todo?.priority),
+      priorityTag(a, false),
       el('span', { class: 'spacer' }),
       groupChip(a, a.cwd),
       appTag(a),
@@ -1288,11 +1288,16 @@ function priorityIcon(priority) {
   return el('span', { class: `prio p-${priority}`, 'aria-hidden': 'true' }, priority === 'urgent' ? '!' : [el('i'), el('i'), el('i')]);
 }
 
-// A priority set by hand on a to-do, at the top of its card, and of its
-// session's once it's started. A ticket's priority is on its chip.
-function priorityTag(priority) {
-  if (!PRIORITIES[priority]) return null;
-  return el('span', { class: `prio-tag p-${priority}`, title: tr('Priority: {priority}, set by hand', { priority: PRIORITIES[priority] }) }, priorityIcon(priority), PRIORITIES[priority]);
+// A card's priority, at the top of a to-do's card and of its session's: the
+// one set by hand on its to-do, in the text's colour, else its most pressing
+// ticket's, whose chip has it too. Hovering says which.
+function priorityTag(x, isTodo) {
+  const priority = cardPriority(x, isTodo);
+  if (!priority) return null;
+  const own = isTodo ? x.priority : x.todo?.priority;
+  const ticket = PRIORITY_ORDER.includes(own) ? null : (x.tickets || []).find((t) => t.priority === priority);
+  const title = ticket ? tr('Priority: {priority}, from {ticket}', { priority: PRIORITIES[priority], ticket: ticketKey(ticket) }) : tr('Priority: {priority}, set by hand', { priority: PRIORITIES[priority] });
+  return el('span', { class: `prio-tag p-${priority}${ticket ? '' : ' by-hand'}`, title }, priorityIcon(priority), PRIORITIES[priority]);
 }
 
 // A ticket's chip: its key and status, with a dot in its status group's
@@ -1489,7 +1494,7 @@ function todoCard(t) {
       { class: 'card-head' },
       el('span', { class: `badge s-todo${t.starting ? ' starting' : ''}` }, el('span', { class: 'dot' }), t.starting ? tr('Starting') : tr('To-do')),
       since(t.starting ? t.startedAt : t.createdAt),
-      priorityTag(t.priority),
+      priorityTag(t, true),
       el('span', { class: 'spacer' }),
       groupChip(t, t.cwd || snap?.todoStartsIn),
       // The app it will start, once there's a choice.
