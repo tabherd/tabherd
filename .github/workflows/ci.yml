@@ -221,8 +221,10 @@ jobs:
           MACOS: ${{ needs.macos.result }}
         # A pull request isn't held up when GitHub found no macOS runner at
         # all, as it often doesn't: the job was cancelled without running a
-        # step. A macOS failure, or a run that timed out, still holds it, and
-        # so does a missing runner on main and develop.
+        # step. GitHub's jobs list calls that cancelled, but `needs` gives
+        # it as cancelled or abandoned (abandoned on #94, twice). A macOS
+        # failure, or a run that timed out, still holds it, and so does a
+        # missing runner on main and develop.
         run: |
           for result in $OTHERS; do
             if [ "$result" != "success" ]; then
@@ -233,7 +235,7 @@ jobs:
           [ "$MACOS" = success ] && exit 0
           runner=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
             --jq '.jobs[] | select(.name == "macOS") | .runner_name // ""')
-          if [ "$MACOS" = cancelled ] && [ -z "$runner" ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if { [ "$MACOS" = cancelled ] || [ "$MACOS" = abandoned ]; } && [ -z "$runner" ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             echo "::warning::GitHub found no macOS runner, so macOS wasn't checked. Re-run the macOS job to check it."
             exit 0
           fi
