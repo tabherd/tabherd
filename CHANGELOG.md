@@ -5,6 +5,7 @@ Notable changes in each release. Version numbers follow [Semantic Versioning](ht
 ## Unreleased
 
 - A to-do's **Start** asks the new session the to-do at once: its title, notes and tickets with their links, so the agent starts working on it. That goes for Claude, Codex, Copilot, OpenCode, Cursor and Antigravity; Claude (VS Code) fills it in for you to send, as before, now with the tickets too. When a closed session in History had one of the to-do's tickets, the button says **Resume** instead and carries on the last such session, in its own folder and app, with the to-do on its card. An imported to-do's notes are its ticket's description, written by whoever wrote the ticket: with *Skip permission prompts* on, read them before you start it.
+- In the desktop app, clicking a ticket chip, a pull request or another link that opens in a new tab did nothing. It opens in your browser now.
 
 ## 0.7.0-beta.2 - 2026-12-09
 
