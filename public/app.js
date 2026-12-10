@@ -1453,12 +1453,20 @@ function editTodo(t) {
 
 // A to-do with no folder starts in the one Settings names, where Claude or
 // Codex can make a new project.
+// The closed session a to-do's Start resumes, by name, or by its app's.
+const resumeName = (past) => displayName(past) || APPS[past.app];
+
 async function startTodo(t, button) {
   if (button) button.disabled = true;
   try {
     const r = await api(`/api/todos/${t.id}/start`);
     // Claude (VS Code) may say VS Code is on another account.
-    toast(r.note || tr('Starting {app} in {folder}', { app: APPS[todoApp(t)], folder: shortPath(t.cwd || snap?.todoStartsIn || '') }));
+    toast(
+      r.note ||
+        (r.resumed && t.resumes
+          ? tr('Resuming {name} in {folder}', { name: resumeName(t.resumes), folder: shortPath(t.resumes.cwd) })
+          : tr('Starting {app} in {folder}', { app: APPS[todoApp(t)], folder: shortPath(t.cwd || snap?.todoStartsIn || '') })),
+    );
   } catch (err) {
     toast(err.message, true);
   } finally {
@@ -1568,10 +1576,13 @@ function todoCard(t) {
     el(
       'div',
       { class: 'actions' },
+      // A closed session that had its ticket is resumed instead.
       drivable
-        ? btn(stalled ? tr('Start again') : tr('Start'), (e) => startTodo(t, e.currentTarget), 'btn-primary', {
+        ? btn(stalled ? tr('Start again') : t.resumes ? tr('Resume') : tr('Start'), (e) => startTodo(t, e.currentTarget), 'btn-primary', {
             disabled: t.starting,
-            title: tr('Open a terminal tab in {folder} running {app}', { folder: startsIn, app: APPS[todoApp(t)] }),
+            title: t.resumes
+              ? tr('Carry on {name}, the {app} session that last had its ticket, in {folder}', { name: resumeName(t.resumes), app: APPS[t.resumes.app], folder: shortPath(t.resumes.cwd) })
+              : tr('Open a terminal tab in {folder} running {app}, and ask it this to-do', { folder: startsIn, app: APPS[todoApp(t)] }),
           })
         : null,
       drivable ? btn(t.cwd ? tr('Change folder') : tr('Choose folder'), (e) => chooseTodoFolder(t, false, e.currentTarget), '', { disabled: t.starting }) : null,

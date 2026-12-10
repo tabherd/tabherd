@@ -150,3 +150,12 @@ test('tab titles are read in the background, without the spinner glyph', async (
   for (let i = 0; i < 50 && !d.titleFor(30); i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(d.titleFor(30), 'Fix the build');
 });
+
+test('text given as one argument is quoted for the shell tabs run, without straight double quotes on Windows', () => {
+  const terminals = require('../lib/terminals');
+  const quoted = terminals.arg(`Say "hi", it's done\nNext`);
+  if (process.platform === 'win32') assert.equal(quoted, `'Say ”hi”, it''s done\nNext'`);
+  else assert.equal(quoted, `'Say "hi", it'\\''s done\nNext'`);
+  const ending = terminals.arg('In C:\\work\\');
+  assert.equal(ending, process.platform === 'win32' ? `'In C:\\work\\ '` : `'In C:\\work\\'`, "Windows PowerShell 5.1 would read the closing quote as escaped");
+});

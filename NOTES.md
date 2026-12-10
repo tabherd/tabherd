@@ -74,7 +74,7 @@ In build order, smallest first. Items 1 to 3 only change the page. Items 4 to 6 
 5. **History of closed agents**, with Resume, filled in from the last 30 days of transcripts. *Built 2026-11-19* (`lib/history.js`).
 6. **To-do cards.** A card with a title and notes but no folder or agent yet. You pick a working folder, and Start opens a Claude tab there. The card then becomes that session's card: starting Claude with `--session-id <uuid>` tells the server which session it turned into. *Built 2026-11-19* (`lib/todos.js`, `lib/pick-folder.ps1`).
    - A setting chooses where the folder comes from: the ☰ repo tree, or any folder through a Windows folder picker that the server opens. Another sets the default folder the choice starts from.
-   - Start doesn't send the to-do's text to Claude. To use it as a prompt, copy and paste it into the session.
+   - Start doesn't send the to-do's text to Claude. To use it as a prompt, copy and paste it into the session. *Changed 2026-12-10, at the owner's request: Start asks the session the to-do, or resumes the last closed session that had its ticket.*
    - To-do cards count under All and the Todo filter.
    - Once linked, a to-do follows its session's process too, so it stays linked if the session ID changes (as `/clear` does). When the session closes, the to-do is hidden and kept for 30 days, so resuming the session brings it back. Its title and notes are also saved in the session's History entry.
 
