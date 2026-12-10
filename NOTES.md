@@ -87,6 +87,7 @@ In build order, smallest first. Items 1 to 3 only change the page. Items 4 to 6 
 - Keep learned tab names across server restarts.
 - Totals across agents: running cost or tokens today, how many are waiting on you.
 - A text filter for the cards.
+- A *Blocked* tick box for to-dos written by hand (2026-12-10, from the owner). A card is Blocked only through its tickets, so a to-do with no ticket can't say it's waiting on others. Ticked, its card gets the Blocked tag, and the Blocked filter tab and *Waiting on others* pick it up, perhaps with a short note on what it's waiting for, shown on hover.
 
 ## Development notes
 
