@@ -2,6 +2,10 @@
 
 Notable changes in each release. Version numbers follow [Semantic Versioning](https://semver.org). The release build takes each release's notes from its section here.
 
+## Unreleased
+
+- In the desktop app, clicking a ticket chip, a pull request or another link that opens in a new tab did nothing. It opens in your browser now.
+
 ## 0.7.0-beta.2 - 2026-12-09
 
 A prerelease with everything since 0.7.0-beta.1, to try before 0.7.0: tickets waiting on others marked Blocked, priorities on to-dos and tickets, groups by ticket, cards from Herdbell's status files, Claude started in VS Code, the Config Assistant, a window of its own on macOS, and more say over what trackers import.
