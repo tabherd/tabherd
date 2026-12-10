@@ -70,16 +70,23 @@ function vscodeAccount() {
   const key = claudeDirs.isDefault(dir) ? '' : Object.keys(profiles).find((p) => p && claudeDirs.same(p, dir));
   return { claudeDir: claudeDirs.isDefault(dir) ? null : dir, account: claudeDirs.label(dir), profile: profiles[key ?? ''] || '' };
 }
-function sessionCommand(app, resume = null, claudeDir) {
-  if (app === 'codex') return codex.command({ skipPermissions: settings.get().skipPermissions, resume });
-  if (app === 'copilot') return copilot.command({ skipPermissions: settings.get().skipPermissions, resume });
-  if (app === 'opencode') return opencode.command({ skipPermissions: settings.get().skipPermissions, resume });
-  if (app === 'cursor') return cursor.command({ skipPermissions: settings.get().skipPermissions, resume });
-  if (app === 'antigravity') return antigravity.command({ skipPermissions: settings.get().skipPermissions, resume });
-  return claudeCommand(resume ? ` --resume ${resume}` : '', claudeDir);
+// With `prompt`, already quoted, the session is asked that first.
+function sessionCommand(app, resume = null, claudeDir, prompt = null) {
+  if (app === 'codex') return codex.command({ skipPermissions: settings.get().skipPermissions, resume, prompt });
+  if (app === 'copilot') return copilot.command({ skipPermissions: settings.get().skipPermissions, resume, prompt });
+  if (app === 'opencode') return opencode.command({ skipPermissions: settings.get().skipPermissions, resume, prompt });
+  if (app === 'cursor') return cursor.command({ skipPermissions: settings.get().skipPermissions, resume, prompt });
+  if (app === 'antigravity') return antigravity.command({ skipPermissions: settings.get().skipPermissions, resume, prompt });
+  return claudeCommand(`${resume ? ` --resume ${resume}` : ''}${prompt ? ` ${prompt}` : ''}`, claudeDir);
 }
 // Whether each app that can start sessions, other than Claude, is installed.
 const INSTALLED = { 'claude-vscode': vscode, codex, copilot, opencode, cursor, antigravity };
+// Whether a closed session of this app can be resumed here: Claude's always,
+// the others' while their app is installed.
+const canResume = (app) => app === 'claude' || Boolean(INSTALLED[app]?.installed());
+// The closed session a to-do's Start carries on: the last one that had one of
+// its tickets.
+const resumeFor = (todo, chips = tickets.forTodo(todo)) => history.forTickets(chips.map((c) => c.id), canResume);
 // The app new sessions start in, from Settings: Claude unless another is
 // chosen and installed.
 function newSessionApp() {
@@ -150,6 +157,11 @@ function currentSnapshot() {
         // tracker no longer imports from. Their tickets are still looked up,
         // above, so they show once it moves to one it does.
         snap.todos = snap.todos.filter((t) => !ticketImport.hidden(t, t.tickets));
+        // The closed session each one's Start would carry on, for its card to say.
+        for (const t of snap.todos) {
+          const past = resumeFor(t, t.tickets);
+          t.resumes = past ? { app: past.app, terminalTitle: past.terminalTitle, title: past.title, name: past.name, cwd: past.cwd, closedAt: past.closedAt } : null;
+        }
         // Whether there are trackers, so cards offer + Ticket.
         snap.trackerCount = (settings.get().trackers || []).length;
         // Each card's group, worked out here so every browser agrees. A to-do
@@ -575,6 +587,11 @@ async function todoAction(res, id, name, body) {
     if (result.ok) result.cwd = dir;
   } else if (name === 'start') {
     if (todos.isLive(id)) return send(res, 409, { ok: false, error: 'Its session is already running.' });
+    const chips = tickets.forTodo(todo);
+    const past = resumeFor(todo, chips);
+    if (past) return await resumeTodo(res, id, past);
+    // A new session is asked the to-do first.
+    const prompt = todos.promptFor(todo, chips);
     const cwd = todo.cwd || todoStartsIn();
     if (!fs.existsSync(cwd)) {
       const which = todo.cwd ? 'Its folder' : 'The folder to-dos start in';
@@ -585,7 +602,7 @@ async function todoAction(res, id, name, body) {
       // VS Code opens the folder and a Claude tab with the to-do filled in,
       // for you to send. The extension picks the session's ID, so the to-do
       // is linked to the first session it starts there.
-      const opened = await vscode.startClaude(cwd, [todo.title, todo.notes].filter(Boolean).join('\n\n'), vscodeAccount());
+      const opened = await vscode.startClaude(cwd, prompt, vscodeAccount());
       if (!opened.ok) return send(res, opened.error.startsWith('VS Code with') ? 400 : 500, opened);
       vscode.expect(cwd, (sessionId) => {
         todos.linked(id, sessionId);
@@ -598,7 +615,7 @@ async function todoAction(res, id, name, body) {
       // session the to-do became, and Copilot names the session after it.
       const sessionId = crypto.randomUUID();
       const name = terminals.quote(todo.title.replace(/"/g, '”'));
-      const opened = await openTab(cwd, copilot.command({ skipPermissions: settings.get().skipPermissions, sessionId, name }));
+      const opened = await openTab(cwd, copilot.command({ skipPermissions: settings.get().skipPermissions, sessionId, name, prompt: terminals.arg(prompt) }));
       if (!opened.ok) return send(res, 500, opened);
       groups.carry(id, sessionId);
       result = todos.started(id, sessionId);
@@ -610,13 +627,13 @@ async function todoAction(res, id, name, body) {
       }
       const made = app === 'opencode' ? await opencode.createSession({ cwd, title: todo.title }) : await cursor.createChat(cwd);
       if (!made.ok) return send(res, 500, made);
-      const opened = await openTab(cwd, sessionCommand(app, made.id));
+      const opened = await openTab(cwd, sessionCommand(app, made.id, null, terminals.arg(prompt)));
       if (!opened.ok) return send(res, 500, opened);
       groups.carry(id, made.id);
       result = todos.started(id, made.id);
     } else if (app === 'antigravity') {
       if (!antigravity.installed()) return send(res, 400, { ok: false, error: "Antigravity isn't installed on this computer." });
-      const opened = await openTab(cwd, sessionCommand('antigravity'));
+      const opened = await openTab(cwd, sessionCommand('antigravity', null, null, terminals.arg(prompt)));
       if (!opened.ok) return send(res, 500, opened);
       // Antigravity picks its conversation's ID itself, when it's first asked
       // something, so the to-do is linked to it then.
@@ -627,7 +644,7 @@ async function todoAction(res, id, name, body) {
       result = todos.started(id, null);
     } else if (app === 'codex') {
       if (!codex.installed()) return send(res, 400, { ok: false, error: "Codex isn't installed on this computer." });
-      const opened = await openTab(cwd, sessionCommand('codex'));
+      const opened = await openTab(cwd, sessionCommand('codex', null, null, terminals.arg(prompt)));
       if (!opened.ok) return send(res, 500, opened);
       // Codex picks its session's ID itself, so the to-do is linked to the
       // session once it starts, and the session is named after the to-do then.
@@ -643,7 +660,7 @@ async function todoAction(res, id, name, body) {
       // session list. Straight double quotes become curly ones: Windows
       // PowerShell 5.1 mangles them in a program's arguments.
       const name = terminals.quote(todo.title.replace(/"/g, '”'));
-      const opened = await openTab(cwd, claudeCommand(` --session-id ${sessionId} --name ${name}`));
+      const opened = await openTab(cwd, claudeCommand(` --session-id ${sessionId} --name ${name} ${terminals.arg(prompt)}`));
       if (!opened.ok) return send(res, 500, opened);
       groups.carry(id, sessionId);
       result = todos.started(id, sessionId);
@@ -654,6 +671,21 @@ async function todoAction(res, id, name, body) {
     pushSnapshot();
   }
   return send(res, result.ok ? 200 : 400, result);
+}
+
+// Start, for a to-do one of whose tickets a closed session had: that session
+// carries on, in its own folder, as History's Resume does, and the to-do goes
+// onto its card. The ID comes from the history's own records.
+async function resumeTodo(res, id, past) {
+  const opened = await openTab(past.cwd, sessionCommand(past.app, past.id, past.claudeDir));
+  if (!opened.ok) return send(res, 500, opened);
+  groups.carry(id, past.id);
+  const result = todos.started(id, past.id);
+  if (result.ok) {
+    cached = null;
+    pushSnapshot();
+  }
+  return send(res, result.ok ? 200 : 400, { ...result, resumed: true });
 }
 
 const server = http.createServer(async (req, res) => {

@@ -138,3 +138,27 @@ test('a Codex to-do whose session closes unused comes back to start again', () =
   const back = todos.pending(Date.now()).find((t) => t.id === todo.id);
   assert.ok(back && !back.startedAt, 'its own card again, ready to start');
 });
+
+test("a to-do's first prompt is its title, notes and tickets", () => {
+  const todo = { title: 'Fix the login', notes: 'It times out.', ticketRefs: [{ key: 'ABC-1', hint: null }] };
+  assert.equal(todos.promptFor(todo), 'Fix the login\n\nIt times out.\n\nTicket: ABC-1', 'its tickets by key until they are looked up');
+  const chips = [
+    { key: 'ABC-1', url: 'https://acme.example/browse/ABC-1' },
+    { key: 'ABC-2', url: 'https://acme.example/browse/ABC-2' },
+  ];
+  assert.equal(todos.promptFor(todo, chips), 'Fix the login\n\nIt times out.\n\nTickets: ABC-1 https://acme.example/browse/ABC-1, ABC-2 https://acme.example/browse/ABC-2');
+  assert.equal(todos.promptFor({ title: 'Fix it', notes: '' }), 'Fix it');
+});
+
+test("a first prompt that could be read as the app's command or an option is labelled", () => {
+  assert.equal(todos.promptFor({ title: 'doctor', notes: '' }), 'To-do: doctor', 'not `claude doctor`');
+  assert.equal(todos.promptFor({ title: '--help me', notes: '' }), 'To-do: --help me');
+  assert.equal(todos.promptFor({ title: 'Doctor visit', notes: '' }), 'Doctor visit');
+});
+
+test('long notes are cut to fit the first prompt, never the title or tickets', () => {
+  const prompt = todos.promptFor({ title: 'Read this', notes: 'n'.repeat(30000), ticketRefs: [{ key: 'ABC-1' }] });
+  assert.equal(prompt.length, todos.MAX_PROMPT);
+  assert.ok(prompt.startsWith('Read this\n\nnnn'));
+  assert.ok(prompt.endsWith('n…\n\nTicket: ABC-1'));
+});

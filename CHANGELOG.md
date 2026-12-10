@@ -2,6 +2,10 @@
 
 Notable changes in each release. Version numbers follow [Semantic Versioning](https://semver.org). The release build takes each release's notes from its section here.
 
+## Unreleased
+
+- A to-do's **Start** asks the new session the to-do at once: its title, notes and tickets with their links, so the agent starts working on it. That goes for Claude, Codex, Copilot, OpenCode, Cursor and Antigravity; Claude (VS Code) fills it in for you to send, as before, now with the tickets too. When a closed session in History had one of the to-do's tickets, the button says **Resume** instead and carries on the last such session, in its own folder and app, with the to-do on its card. An imported to-do's notes are its ticket's description, written by whoever wrote the ticket: with *Skip permission prompts* on, read them before you start it.
+
 ## 0.7.0-beta.2 - 2026-12-09
 
 A prerelease with everything since 0.7.0-beta.1, to try before 0.7.0: tickets waiting on others marked Blocked, priorities on to-dos and tickets, groups by ticket, cards from Herdbell's status files, Claude started in VS Code, the Config Assistant, a window of its own on macOS, and more say over what trackers import.

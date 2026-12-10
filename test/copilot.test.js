@@ -75,6 +75,7 @@ test('Copilot tabs start with a chosen ID and name, resume by ID, and can skip p
   assert.equal(copilot.command(), 'copilot');
   assert.equal(copilot.command({ resume: ID }), `copilot --resume=${ID}`);
   assert.equal(copilot.command({ skipPermissions: true, sessionId: ID, name: "'Fix it'" }), `copilot --allow-all --session-id=${ID} --name 'Fix it'`);
+  assert.equal(copilot.command({ sessionId: ID, prompt: "'Fix the login'" }), `copilot --session-id=${ID} --interactive 'Fix the login'`, "asked that first");
 });
 
 test("workspace.yaml's quoted values are read without their quotes", () => {

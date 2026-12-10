@@ -234,6 +234,7 @@ test('new tabs run codex, skipping approvals and the sandbox only when asked', (
   assert.equal(codex.command({ skipPermissions: true }), 'codex --dangerously-bypass-approvals-and-sandbox');
   assert.equal(codex.command({ resume: ID }), `codex resume ${ID}`);
   assert.equal(codex.command({ skipPermissions: true, resume: ID }), `codex resume --dangerously-bypass-approvals-and-sandbox ${ID}`);
+  assert.equal(codex.command({ prompt: "'Fix it'" }), "codex 'Fix it'", "asked that first");
 });
 
 test("a subagent's source names its parent, in either case style", () => {
