@@ -41,7 +41,22 @@ test('defaults are safe', () => {
     updatePrereleases: false,
     trackers: [],
     importMinutes: 5,
+    helperClaude: '',
+    forgotCheck: false,
+    forgotTime: '08:00',
+    forgotSources: [],
   });
+});
+
+test('the daily check has an on switch, a time of day and connectors by name', () => {
+  assert.equal(settings.update({ forgotCheck: true }).settings.forgotCheck, true);
+  assert.equal(settings.update({ forgotCheck: 'yes' }).ok, false);
+  assert.equal(settings.update({ forgotTime: '7:05' }).settings.forgotTime, '07:05');
+  for (const bad of ['24:00', '12:60', '8', 'noon', 800]) assert.equal(settings.update({ forgotTime: bad }).error, 'Give a time of day, such as 08:00.', String(bad));
+  assert.deepEqual(settings.update({ forgotSources: [' claude.ai Slack ', 'claude.ai Slack', 'Mail'] }).settings.forgotSources, ['claude.ai Slack', 'Mail']);
+  for (const bad of ['Slack', [''], [3], ['a\nb']]) assert.equal(settings.update({ forgotSources: bad }).ok, false, JSON.stringify(bad));
+  assert.equal(settings.update({ helperClaude: 'relative/path' }).ok, false);
+  assert.ok(settings.update({ forgotCheck: false, forgotTime: '08:00', forgotSources: [] }).ok);
 });
 
 test('imports run every 1 to 1440 whole minutes', () => {
