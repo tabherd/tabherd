@@ -116,6 +116,22 @@
         <button type="button" id="update-ask-yes" class="btn btn-primary">Yes, tell me</button>
       </div>
     </div>
+    <section id="forgot" class="forgot" aria-labelledby="forgot-toggle" hidden>
+      <div class="forgot-head">
+        <button type="button" id="forgot-toggle" class="forgot-toggle" aria-expanded="false" aria-controls="forgot-body">
+          <span class="chev" aria-hidden="true"></span>
+          <span>Did I forget something?</span>
+          <b id="forgot-count"></b>
+        </button>
+        <span id="forgot-when" class="forgot-when"></span>
+        <button type="button" id="forgot-run" class="btn">Run now</button>
+      </div>
+      <div id="forgot-body" class="forgot-body" hidden>
+        <p id="forgot-error" class="forgot-error" hidden></p>
+        <ul id="forgot-list" class="forgot-list"></ul>
+        <p id="forgot-empty" class="forgot-empty" hidden>Nothing forgotten that the check could find.</p>
+      </div>
+    </section>
     <div id="list" class="list"></div>
     <div id="empty" class="empty" hidden>
       <p class="empty-title">No coding agent sessions are running.</p>
@@ -441,6 +457,29 @@
                 <input id="todo-start" type="text" autocomplete="off" spellcheck="false">
               </label>
               <p class="settings-help">Where to-dos without a folder start, and where the repo menu and folder picker open. Leave it empty for the repos folder.</p>
+            </fieldset>
+          </section>
+          <section class="settings-section" id="settings-forgot" data-title="Did I forget something?">
+            <fieldset>
+              <legend>Did I forget something?</legend>
+              <p class="settings-help">Once a day, a check lists sessions that have waited on you or sat idle too long, sessions closed without being marked complete, and to-dos left unstarted. With connectors ticked below, Claude also searches them for things asked of you or promised by you that aren't done and aren't on your to-do list.</p>
+              <label class="choice">
+                <input type="checkbox" id="forgot-on">
+                <span class="choice-text"><b>Check every day</b><span>The first time the dashboard is open after the time below. Searching connectors uses your Claude plan.</span></span>
+              </label>
+              <label class="field">
+                <span>From</span>
+                <input id="forgot-time" type="time">
+              </label>
+              <div id="forgot-account-field" hidden>
+                <label class="field">
+                  <span>Claude account</span>
+                  <select id="forgot-account"></select>
+                </label>
+              </div>
+              <p class="settings-help">Connectors Claude may search. Only their tools that read are used, never ones that send, post or change anything.</p>
+              <div id="forgot-connectors" class="forgot-connectors"></div>
+              <button type="button" id="forgot-find" class="btn">Find connectors</button>
             </fieldset>
           </section>
           <section class="settings-section" id="settings-repo-menu" data-title="Repo menu">

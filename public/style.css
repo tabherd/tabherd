@@ -181,6 +181,77 @@ a { color: var(--accent); }
 .update-ask b { color: var(--text); }
 .update-ask-actions { display: flex; gap: 8px; }
 
+/* "Did I forget something?": the daily check's list, above the cards. */
+.forgot {
+  margin: 0 0 16px;
+  border: 1px solid color-mix(in srgb, var(--wait) 40%, var(--border));
+  border-radius: 10px;
+  background: var(--panel);
+}
+.forgot[hidden] { display: none; }
+.forgot-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px 6px 6px; }
+.forgot-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.forgot-toggle:hover { background: var(--panel-2); }
+.forgot-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.forgot-toggle[aria-expanded='true'] .chev { transform: rotate(45deg); }
+.forgot-toggle b { padding: 0 7px; border-radius: 9px; background: var(--wait-bg); color: var(--wait); font-size: 12px; }
+.forgot-toggle b:empty { display: none; }
+.forgot-when { flex: 1; color: var(--faint); font-size: 12.5px; }
+.forgot-body { padding: 0 8px 8px; border-top: 1px solid var(--border); }
+.forgot-body[hidden] { display: none; }
+.forgot-list { list-style: none; margin: 0; padding: 4px 0 0; }
+.forgot-item {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+}
+.forgot-item:hover { background: var(--panel-2); }
+.forgot-source { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.forgot-item.k-found .forgot-source { color: var(--accent); }
+.forgot-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.forgot-actions .btn { padding: 3px 9px; font-size: 12.5px; }
+.forgot-error { margin: 8px 8px 0; color: var(--danger); font-size: 12.5px; }
+.forgot-error[hidden],
+.forgot-empty[hidden] { display: none; }
+.forgot-empty { margin: 8px 8px 2px; color: var(--faint); font-size: 12.5px; }
+@media (max-width: 640px) {
+  .forgot-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .forgot-source { grid-column: 1 / -1; }
+  .forgot-actions { grid-column: 1; justify-content: flex-start; }
+}
+/* A card the check names. */
+.card.forgot-flag { position: relative; box-shadow: 0 0 0 2px color-mix(in srgb, var(--wait) 55%, transparent), var(--shadow); }
+.card.grouped.forgot-flag { box-shadow: inset 0 3px 0 var(--group), 0 0 0 2px color-mix(in srgb, var(--wait) 55%, transparent), var(--shadow); }
+.card.forgot-flag::after {
+  content: attr(data-forgot);
+  position: absolute;
+  top: -9px;
+  right: 12px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--wait);
+  color: var(--panel);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.forgot-connectors .choice-text span { overflow-wrap: anywhere; }
+
 /* What's new in a newer Tabherd, and how to update. */
 .update-notes { max-height: 45vh; overflow: auto; margin: 0 0 4px; font-size: 13px; }
 .update-notes p { margin: 0 0 8px; }

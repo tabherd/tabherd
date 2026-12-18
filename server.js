@@ -39,6 +39,8 @@ const trackers = require('./lib/trackers');
 const tickets = require('./lib/tickets');
 const ticketImport = require('./lib/ticket-import');
 const updates = require('./lib/updates');
+const claudeRun = require('./lib/claude-run');
+const forgotten = require('./lib/forgotten');
 
 const PORT = Number(process.env.PORT) || 4317;
 const HOST = '127.0.0.1';
@@ -121,8 +123,9 @@ function currentSnapshot() {
   if (!inflight) {
     inflight = snapshot()
       .then((snap) => {
-        // Failed jobs, chats and downloads that were cleared.
-        snap.agents = snap.agents.filter((a) => !dismissed.has(a.id));
+        // Failed jobs, chats and downloads that were cleared, and Tabherd's
+        // own Claude runs, such as the daily check.
+        snap.agents = snap.agents.filter((a) => !dismissed.has(a.id) && !claudeRun.isOwn(a.id));
         // Time working, waiting, idle and queued, for each card's split. The
         // turns it's worked out from stay here.
         statusTimes.observe(snap.agents, snap.now);
@@ -187,6 +190,11 @@ function currentSnapshot() {
         // it's done.
         closeFinished(snap.agents);
         snap.closing = [...closing.keys()];
+        // "Did I forget something?": runs once a day while a dashboard is
+        // open, and what it found that still holds.
+        const forgotCtx = forgottenContext(snap);
+        if (streams.size && forgotten.due(settings.get(), snap.now)) checkForgotten(forgotCtx);
+        snap.forgotten = { ...forgotten.current(forgotCtx), on: settings.get().forgotCheck };
         const last = saved.get();
         snap.saved = last ? { savedAt: last.savedAt, count: last.sessions.length } : null;
         // This version, whether to check for a newer one, and any found.
@@ -200,6 +208,45 @@ function currentSnapshot() {
       });
   }
   return inflight;
+}
+
+// What the daily check looks at: the cards, to-dos and closed sessions.
+const forgottenContext = (snap) => ({
+  agents: snap.agents,
+  todos: snap.todos,
+  closed: history.list(),
+  isComplete: (id) => Boolean(completed.at(id)),
+  now: snap.now,
+});
+
+// Runs the daily check, and tells open dashboards when it starts and ends.
+function checkForgotten(ctx) {
+  const s = settings.get();
+  const run = forgotten.check(ctx, { sources: s.forgotSources, claudeDir: s.helperClaude });
+  setImmediate(() => {
+    cached = null;
+    pushSnapshot();
+  });
+  return run.finally(() => {
+    cached = null;
+    if (streams.size) pushSnapshot();
+  });
+}
+
+// The connectors Claude has from the account the check uses, each with the
+// tools it would be allowed, for Settings. Kept a few minutes, as finding
+// them starts Claude.
+const CONNECTORS_MS = 5 * 60 * 1000;
+let connectorsFound = null;
+async function connectorsForPage(refresh) {
+  const dir = settings.get().helperClaude;
+  if (refresh || !connectorsFound || connectorsFound.dir !== dir || Date.now() - connectorsFound.at > CONNECTORS_MS) {
+    const found = await claudeRun.connectors({ claudeDir: dir });
+    connectorsFound = { dir, at: Date.now(), found };
+  }
+  const { found } = connectorsFound;
+  if (!found.ok) return found;
+  return { ok: true, connectors: found.connectors.map((c) => ({ name: c.name, status: c.status, tools: c.tools.length, reads: c.tools.filter(claudeRun.readOnly).map((t) => t.split('__').pop()) })) };
 }
 
 // Open dashboards get each snapshot pushed to them. A browser slows timers in
@@ -855,6 +902,36 @@ const server = http.createServer(async (req, res) => {
       cached = null;
       pushSnapshot();
       return send(res, answer.ok ? 200 : 400, answer);
+    }
+
+    // "Did I forget something?": the connectors it can search, Run now, and
+    // an item dismissed or made a to-do. Listing the connectors needs the
+    // token too, as it starts Claude.
+    const forgotRoute = url.pathname.match(/^\/api\/forgotten\/(connectors|run|dismiss|todo)$/);
+    if (forgotRoute) {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+      if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
+      const body = await readJson(req);
+      const name = forgotRoute[1];
+      if (name === 'connectors') {
+        const result = await connectorsForPage(Boolean(body.refresh));
+        return send(res, result.ok ? 200 : 502, result);
+      }
+      if (name === 'run') {
+        checkForgotten(forgottenContext(await currentSnapshot()));
+        return send(res, 200, { ok: true });
+      }
+      const item = forgotten.find(body.key);
+      if (!item) return send(res, 404, { ok: false, error: "That item isn't there any more." });
+      let result = { ok: true };
+      if (name === 'todo') {
+        const notes = [item.reason, item.from && `From ${item.from}`, item.link].filter(Boolean).join('\n\n');
+        result = todos.create({ title: item.title, notes });
+      }
+      if (result.ok) forgotten.dismiss(item.key);
+      cached = null;
+      pushSnapshot();
+      return send(res, result.ok ? 200 : 400, result);
     }
 
     if (url.pathname === '/api/todos') {

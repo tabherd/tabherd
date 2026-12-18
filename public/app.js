@@ -1900,6 +1900,8 @@ function render() {
   }
   // The memory card comes first, whatever the filter.
   if (memoryCardOn && snap.memory) shown.unshift(['memory', { memory: snap.memory, models }, memoryCard]);
+  renderForgot();
+  const forgot = forgotCards();
   const seen = new Set();
   shown.forEach(([id, data, make], i) => {
     seen.add(id);
@@ -1918,6 +1920,8 @@ function render() {
       entry = { key, node };
       cards.set(id, entry);
     }
+    entry.node.classList.toggle('forgot-flag', forgot.has(id));
+    if (forgot.has(id)) entry.node.dataset.forgot = tr('Forgotten?');
     if (list.children[i] !== entry.node) list.insertBefore(entry.node, list.children[i] || null);
   });
   for (const [id, entry] of cards) {
@@ -2556,6 +2560,119 @@ function renderNotes() {
 }
 
 $('notes-clear').addEventListener('click', () => clearNotes());
+
+// "Did I forget something?": the daily check's list, above the cards, open
+// or closed as this browser left it. Cards it names are marked too.
+const FORGOT_OPEN_KEY = 'tabherd:forgot-open';
+let forgotOpen = false;
+try {
+  forgotOpen = localStorage.getItem(FORGOT_OPEN_KEY) === 'on';
+} catch {}
+let forgotKey = '';
+
+const FORGOT_WHAT = {
+  waiting: (i) => tr('Waiting on you for {time}', { time: dur(now() - i.since) }),
+  idle: (i) => tr('Idle for {time}', { time: dur(now() - i.since) }),
+  closed: () => tr('Closed, but not marked complete'),
+  todo: () => tr('To-do not started'),
+  ticket: (i) => tr('{ticket} is in progress, but no session is working on it', { ticket: i.ticket }),
+  found: (i) => [i.reason, i.from && tr('from {who}', { who: i.from })].filter(Boolean).join(' · '),
+};
+
+// The card an item is about, on the dashboard now, as cards has it.
+function forgotCardId(i) {
+  if (i.kind === 'todo' || i.kind === 'ticket') return TODO_PREFIX + i.cardId;
+  return i.kind === 'waiting' || i.kind === 'idle' ? i.cardId : null;
+}
+
+function showCard(id) {
+  const node = cards.get(id)?.node;
+  if (!node) return toast(tr("That card isn't shown with this filter."), true);
+  node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  node.classList.remove('flash');
+  void node.offsetWidth;
+  node.classList.add('flash');
+}
+
+async function forgotAction(path, i, button) {
+  button.disabled = true;
+  try {
+    await api(`/api/forgotten/${path}`, { key: i.key });
+    if (path === 'todo') toast(tr('Added to your to-dos'));
+  } catch (err) {
+    toast(err.message, true);
+    button.disabled = false;
+  }
+}
+
+function forgotItem(i) {
+  const btn = (label, onclick, props = {}) => el('button', { type: 'button', class: 'btn', onclick, ...props }, label);
+  const agent = (snap?.agents || []).find((a) => a.id === i.cardId);
+  const todo = (snap?.todos || []).find((t) => t.id === i.cardId);
+  const cardId = forgotCardId(i);
+  const acts = [];
+  if (i.kind === 'found') {
+    if (i.link) acts.push(el('a', { class: 'btn', href: i.link, target: '_blank', rel: 'noopener noreferrer' }, tr('Open')));
+    acts.push(btn(tr('Add as to-do'), (e) => forgotAction('todo', i, e.currentTarget)));
+  } else if (agent && canFocus(agent)) {
+    acts.push(btn(tr('Go to window'), (e) => goToWindow(agent, e.currentTarget)));
+  } else if (i.kind === 'closed' && snap?.terminals && resumable(i)) {
+    acts.push(btn(tr('Resume'), (e) => resumePast({ id: i.cardId, name: i.title }, e.currentTarget)));
+  } else if (todo && !todo.startedAt && snap?.terminals) {
+    acts.push(btn(tr('Start'), (e) => startTodo(todo, e.currentTarget)));
+  }
+  if (cardId) acts.push(btn(tr('Show card'), () => showCard(cardId)));
+  return el(
+    'li',
+    { class: `forgot-item k-${i.kind}` },
+    el('span', { class: 'forgot-source', text: i.kind === 'found' ? i.source : tr('Tabherd') }),
+    el('span', { class: 'note-text' }, el('span', { class: 'note-name', text: i.title, title: i.title }), el('span', { class: 'note-what', text: FORGOT_WHAT[i.kind]?.(i) || '', title: FORGOT_WHAT[i.kind]?.(i) || '' })),
+    el('span', { class: 'forgot-actions' }, ...acts),
+    el('button', { type: 'button', class: 'icon-btn note-clear', title: tr('Dismiss'), 'aria-label': tr('Dismiss {name}', { name: i.title }), onclick: (e) => forgotAction('dismiss', i, e.currentTarget) }, '✕'),
+  );
+}
+
+function renderForgot() {
+  const f = snap?.forgotten;
+  const items = f?.items || [];
+  $('forgot').hidden = !f || (!f.on && !items.length);
+  if ($('forgot').hidden) return;
+  $('forgot-count').textContent = items.length ? String(items.length) : '';
+  $('forgot-toggle').setAttribute('aria-expanded', String(forgotOpen));
+  $('forgot-body').hidden = !forgotOpen;
+  $('forgot-run').disabled = f.running;
+  $('forgot-run').textContent = f.running ? tr('Checking…') : tr('Run now');
+  $('forgot-when').textContent = f.running ? '' : f.ranAt ? tr('Checked {time}', { time: sinceText(f.ranAt, true) }) : tr('Not checked yet');
+  $('forgot-error').hidden = !f.error;
+  $('forgot-error').textContent = f.error || '';
+  $('forgot-empty').hidden = items.length > 0 || !f.ranAt;
+  // Rebuilt only when what's shown changes, so it doesn't flicker; the times
+  // in it move on with each minute.
+  const key = JSON.stringify([items, Math.floor(now() / 60000), Boolean(snap.terminals), (snap.todos || []).map((t) => [t.id, t.startedAt])]);
+  if (key === forgotKey) return;
+  forgotKey = key;
+  $('forgot-list').replaceChildren(...items.map(forgotItem));
+}
+
+// The cards the check names, for render() to mark.
+const forgotCards = () => new Set((snap?.forgotten?.items || []).map(forgotCardId).filter(Boolean));
+
+$('forgot-toggle').addEventListener('click', () => {
+  forgotOpen = !forgotOpen;
+  try {
+    localStorage.setItem(FORGOT_OPEN_KEY, forgotOpen ? 'on' : 'off');
+  } catch {}
+  renderForgot();
+});
+$('forgot-run').addEventListener('click', async (e) => {
+  e.currentTarget.disabled = true;
+  try {
+    await api('/api/forgotten/run', {});
+  } catch (err) {
+    toast(err.message, true);
+  }
+  refresh();
+});
 
 // Resumes a finished background run from its notification, as History does.
 async function resumeNote(n, button) {
@@ -3599,7 +3716,76 @@ function renderServerSettings() {
   if (document.activeElement !== $('import-minutes')) $('import-minutes').value = serverSettings?.importMinutes || 5;
   renderTerminalChoice();
   renderClaudeAccounts();
+  renderForgotSettings();
 }
+
+// Settings → Did I forget something?: on or off, its time, its Claude
+// account, and the connectors it may search. They're found by starting
+// Claude, so only when asked.
+let forgotConnectors = null;
+
+function renderForgotSettings() {
+  const s = serverSettings;
+  if (!s) return;
+  $('forgot-on').checked = Boolean(s.forgotCheck);
+  if (document.activeElement !== $('forgot-time')) $('forgot-time').value = s.forgotTime || '08:00';
+  const same = (a, b) => (snap?.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const watched = [s.claudeDefault, ...(s.claudeFolders || [])].filter(Boolean);
+  $('forgot-account-field').hidden = watched.length < 2;
+  $('forgot-account').replaceChildren(...watched.map((p, i) => el('option', { value: i ? p : '', text: baseName(p) })));
+  $('forgot-account').value = watched.slice(1).find((p) => same(p, s.helperClaude || '')) || '';
+  const sources = s.forgotSources || [];
+  const found = forgotConnectors?.connectors || [];
+  const rows = [...found, ...sources.filter((n) => !found.some((c) => c.name === n)).map((name) => ({ name, missing: Boolean(forgotConnectors) }))];
+  const describe = (c) =>
+    c.missing
+      ? tr("This Claude account doesn't have it now")
+      : !c.reads
+        ? ''
+        : c.reads.length
+          ? tr('Reads with: {tools}', { tools: c.reads.join(', ') })
+          : tr('None of its tools only read, so it won’t be searched');
+  const notes = [
+    forgotConnectors && !forgotConnectors.ok ? el('p', { class: 'settings-help forgot-error', text: forgotConnectors.error }) : null,
+    forgotConnectors?.ok && !found.length ? el('p', { class: 'settings-help', text: tr('This Claude account has no connectors. Add them in Claude, then find them again.') }) : null,
+  ].filter(Boolean);
+  $('forgot-connectors').replaceChildren(
+    ...rows.map((c) =>
+      el(
+        'label',
+        { class: 'choice' },
+        el('input', {
+          type: 'checkbox',
+          checked: sources.includes(c.name),
+          onchange: (e) => saveServerSetting({ forgotSources: e.currentTarget.checked ? [...sources, c.name] : sources.filter((n) => n !== c.name) }),
+        }),
+        el('span', { class: 'choice-text' }, el('b', { text: c.name }), el('span', { text: describe(c) })),
+      ),
+    ),
+    ...notes,
+  );
+  $('forgot-find').textContent = forgotConnectors ? tr('Find again') : tr('Find connectors');
+}
+
+$('forgot-on').addEventListener('change', (e) => saveServerSetting({ forgotCheck: e.currentTarget.checked }).then(() => refresh()));
+$('forgot-time').addEventListener('change', (e) => e.currentTarget.value && saveServerSetting({ forgotTime: e.currentTarget.value }));
+$('forgot-account').addEventListener('change', async (e) => {
+  forgotConnectors = null;
+  await saveServerSetting({ helperClaude: e.currentTarget.value });
+});
+$('forgot-find').addEventListener('click', async (e) => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  button.textContent = tr('Finding…');
+  try {
+    forgotConnectors = await api('/api/forgotten/connectors', { refresh: Boolean(forgotConnectors) });
+  } catch (err) {
+    forgotConnectors = { ok: false, error: err.message };
+  } finally {
+    button.disabled = false;
+    renderForgotSettings();
+  }
+});
 
 // Settings → Claude accounts: the default folder, the other ~/.claude-*
 // folders to tick, any others added by path, and which new sessions use.
