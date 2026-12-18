@@ -50,7 +50,8 @@ test('a question goes to Claude with only the tools given, and nothing to ask ab
   assert.equal(after('--tools'), 'ToolSearch', "Claude Code's own tools are off, apart from finding the connectors' ones");
   assert.ok(args.includes('--no-session-persistence'));
   assert.ok(claudeRun.isOwn(after('--session-id')), 'its card is kept off the dashboard');
-  assert.equal(path.resolve(cwd), path.join(process.env.TABHERD_DATA_DIR, 'runs'), "run in Tabherd's own folder, away from any project");
+  // As the system names them: on macOS, the temporary folder /var is /private/var.
+  assert.equal(fs.realpathSync(cwd), fs.realpathSync(path.join(process.env.TABHERD_DATA_DIR, 'runs')), "run in Tabherd's own folder, away from any project");
 });
 
 test('without tools, it has none at all', async () => {
