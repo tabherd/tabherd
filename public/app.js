@@ -1912,6 +1912,7 @@ function render() {
   // The memory card comes first, whatever the filter.
   if (memoryCardOn && snap.memory) shown.unshift(['memory', { memory: snap.memory, models }, memoryCard]);
   renderForgot();
+  renderSummaries();
   const forgot = forgotCards();
   const seen = new Set();
   shown.forEach(([id, data, make], i) => {
@@ -2664,6 +2665,86 @@ function renderForgot() {
   forgotKey = key;
   $('forgot-list').replaceChildren(...items.map(forgotItem));
 }
+
+// Group summaries: Claude's account of each group, in a drawer from the
+// header, in the groups' order, with the cards in no group last.
+let summaryKey = '';
+
+function renderSummaries() {
+  if (!$('summary').open) return;
+  const s = snap?.summaries;
+  if (!s) return;
+  const off = !s.every;
+  const ids = [...(snap.groups || []).map((g) => g.id), 'none'].filter((id) => s.groups?.[id]);
+  $('summary-sub').textContent = s.running
+    ? tr('Writing…')
+    : off
+      ? tr('Off')
+      : s.ranAt
+        ? tr('Checked {time} · every {n} min', { time: sinceText(s.ranAt, true), n: s.every })
+        : tr('Every {n} min', { n: s.every });
+  $('summary-refresh').disabled = s.running;
+  $('summary-error').hidden = !s.error;
+  $('summary-error').textContent = s.error || '';
+  $('summary-off').hidden = !off || ids.length > 0;
+  const key = JSON.stringify([s.groups, ids, snap.groups, Math.floor(now() / 60000)]);
+  if (key === summaryKey) return;
+  summaryKey = key;
+  const list = (title, lines) =>
+    lines.length ? el('div', { class: 'summary-part' }, el('h4', { text: title }), el('ul', {}, ...lines.map((l) => el('li', { text: l })))) : null;
+  $('summary-list').replaceChildren(
+    ...ids.map((id) => {
+      const g = groupDef(id === 'none' ? null : id);
+      const sum = s.groups[id];
+      return el(
+        'section',
+        { class: `summary-group${g ? ` g-${g.color}` : ' none'}` },
+        el(
+          'div',
+          { class: 'summary-head' },
+          el('span', { class: 'dot' }),
+          el('h3', { text: g ? g.name : tr('No group') }),
+          el('span', { class: 'summary-when', text: tr('written {time}', { time: sinceText(sum.writtenAt, true) }) }),
+          el('button', { type: 'button', class: 'btn', onclick: () => showGroup(id) }, tr('Show cards')),
+        ),
+        sum.headline ? el('p', { class: 'summary-headline', text: sum.headline }) : null,
+        list(tr('Now'), sum.now || []),
+        list(tr('Coming up'), sum.next || []),
+      );
+    }),
+  );
+}
+
+// Narrows the dashboard to a group's cards, as the group list in the header does.
+function showGroup(id) {
+  if (snap?.groups?.length) {
+    groupFilter = id;
+    saveView();
+    render();
+  }
+  $('summary').close();
+}
+
+$('summary-button').addEventListener('click', () => {
+  summaryKey = '';
+  $('summary').showModal();
+  renderSummaries();
+});
+$('summary-close').addEventListener('click', () => $('summary').close());
+$('summary').addEventListener('click', (e) => e.target === e.currentTarget && e.currentTarget.close());
+$('summary-settings').addEventListener('click', () => {
+  $('summary').close();
+  openSettings('summary-every');
+});
+$('summary-refresh').addEventListener('click', async (e) => {
+  e.currentTarget.disabled = true;
+  try {
+    await api('/api/summaries/refresh', {});
+  } catch (err) {
+    toast(err.message, true);
+  }
+  refresh();
+});
 
 // The cards the check names, for render() to mark.
 const forgotCards = () => new Set((snap?.forgotten?.items || []).map(forgotCardId).filter(Boolean));
@@ -3740,11 +3821,7 @@ function renderForgotSettings() {
   if (!s) return;
   $('forgot-on').checked = Boolean(s.forgotCheck);
   if (document.activeElement !== $('forgot-time')) $('forgot-time').value = s.forgotTime || '08:00';
-  const same = (a, b) => (snap?.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
-  const watched = [s.claudeDefault, ...(s.claudeFolders || [])].filter(Boolean);
-  $('forgot-account-field').hidden = watched.length < 2;
-  $('forgot-account').replaceChildren(...watched.map((p, i) => el('option', { value: i ? p : '', text: baseName(p) })));
-  $('forgot-account').value = watched.slice(1).find((p) => same(p, s.helperClaude || '')) || '';
+  $('summary-every').value = String(s.summaryMinutes || 0);
   const sources = s.forgotSources || [];
   const found = forgotConnectors?.connectors || [];
   const rows = [...found, ...sources.filter((n) => !found.some((c) => c.name === n)).map((name) => ({ name, missing: Boolean(forgotConnectors) }))];
@@ -3780,10 +3857,12 @@ function renderForgotSettings() {
 
 $('forgot-on').addEventListener('change', (e) => saveServerSetting({ forgotCheck: e.currentTarget.checked }).then(() => refresh()));
 $('forgot-time').addEventListener('change', (e) => e.currentTarget.value && saveServerSetting({ forgotTime: e.currentTarget.value }));
-$('forgot-account').addEventListener('change', async (e) => {
+// The connectors are that account's, so they're found again.
+$('helper-account').addEventListener('change', async (e) => {
   forgotConnectors = null;
   await saveServerSetting({ helperClaude: e.currentTarget.value });
 });
+$('summary-every').addEventListener('change', (e) => saveServerSetting({ summaryMinutes: Number(e.currentTarget.value) }).then(() => refresh()));
 $('forgot-find').addEventListener('click', async (e) => {
   const button = e.currentTarget;
   button.disabled = true;
@@ -3850,6 +3929,9 @@ function renderClaudeAccounts() {
   const select = $('claude-new');
   select.replaceChildren(...watched.map((p, i) => el('option', { value: i ? p : '', text: baseName(p) })));
   select.value = watched.slice(1).find((p) => same(p, s.newSessionClaude || '')) || '';
+  // The account Tabherd's own Claude runs use: summaries and the daily check.
+  $('helper-account').replaceChildren(...watched.map((p, i) => el('option', { value: i ? p : '', text: baseName(p) })));
+  $('helper-account').value = watched.slice(1).find((p) => same(p, s.helperClaude || '')) || '';
   // The VS Code profile Claude (VS Code) opens folders in for that account.
   $('claude-vscode-field').hidden = !snap?.claudeVscodeInstalled;
   const profiles = s.vscodeProfiles || {};

@@ -41,6 +41,7 @@ const ticketImport = require('./lib/ticket-import');
 const updates = require('./lib/updates');
 const claudeRun = require('./lib/claude-run');
 const forgotten = require('./lib/forgotten');
+const summaries = require('./lib/summaries');
 
 const PORT = Number(process.env.PORT) || 4317;
 const HOST = '127.0.0.1';
@@ -207,6 +208,9 @@ function currentSnapshot() {
         const forgotCtx = forgottenContext(snap);
         if (streams.size && forgotten.due(settings.get(), snap.now)) checkForgotten(forgotCtx);
         snap.forgotten = { ...forgotten.current(forgotCtx), on: settings.get().forgotCheck };
+        // Each group's summary, written every so often while a dashboard is open.
+        if (streams.size && summaries.due(settings.get(), snap.now)) writeSummaries(snap);
+        snap.summaries = { ...summaries.current(), every: settings.get().summaryMinutes };
         const last = saved.get();
         snap.saved = last ? { savedAt: last.savedAt, count: last.sessions.length } : null;
         // This version, whether to check for a newer one, and any found.
@@ -235,6 +239,26 @@ const forgottenContext = (snap) => ({
 function checkForgotten(ctx) {
   const s = settings.get();
   const run = forgotten.check(ctx, { sources: s.forgotSources, claudeDir: s.helperClaude });
+  setImmediate(() => {
+    cached = null;
+    pushSnapshot();
+  });
+  return run.finally(() => {
+    cached = null;
+    if (streams.size) pushSnapshot();
+  });
+}
+
+// Has Claude write the groups' summaries, those that changed or all of them,
+// from the snapshot and History's sessions of the last day, each with its group.
+function writeSummaries(snap, force = false) {
+  const day = snap.now - 24 * 60 * 60 * 1000;
+  const closed = history
+    .list()
+    .filter((s) => s.closedAt >= day)
+    .map((s) => ({ ...s, ...groups.groupOf(s), completedAt: completed.at(s.id) }));
+  const ctx = { agents: snap.agents, todos: snap.todos, groups: snap.groups, closed, now: snap.now };
+  const run = summaries.write(ctx, { claudeDir: settings.get().helperClaude, force });
   setImmediate(() => {
     cached = null;
     pushSnapshot();
@@ -934,6 +958,14 @@ const server = http.createServer(async (req, res) => {
       cached = null;
       pushSnapshot();
       return send(res, answer.ok ? 200 : 400, answer);
+    }
+
+    // Refresh: every group's summary written again now.
+    if (url.pathname === '/api/summaries/refresh') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+      if (req.headers['x-agents-token'] !== TOKEN) return send(res, 403, { error: 'Missing or bad token' });
+      writeSummaries(await currentSnapshot(), true);
+      return send(res, 200, { ok: true });
     }
 
     // "Did I forget something?": the connectors it can search, Run now, and

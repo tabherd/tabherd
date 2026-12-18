@@ -841,6 +841,25 @@ button:focus-visible, a:focus-visible, summary:focus-visible, .msg .text:focus-v
 
 /* History */
 
+/* Group summaries, in the drawer from the header. */
+.summary-list { flex: 1; overflow: auto; display: grid; align-content: start; gap: 10px; padding: 4px 12px 12px; }
+.summary-group { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); box-shadow: inset 0 3px 0 var(--group, transparent); }
+.summary-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.summary-head .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--group); }
+.summary-group.none .summary-head .dot { background: none; border: 1.5px solid var(--faint); }
+.summary-head h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.summary-when { flex: 1; color: var(--faint); font-size: 12px; }
+.summary-head .btn { padding: 2px 8px; font-size: 12px; }
+.summary-headline { margin: 8px 0 0; font-size: 13.5px; }
+.summary-part h4 { margin: 10px 0 4px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.summary-part ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.summary-part li + li { margin-top: 4px; }
+.summary-error { margin: 0 16px 8px; color: var(--danger); font-size: 12.5px; }
+.summary-error[hidden],
+.summary-off[hidden] { display: none; }
+.summary-off { margin: 8px 16px; color: var(--muted); font-size: 13px; }
+.summary-off p { margin: 0 0 10px; }
+
 .history-list { flex: 1; overflow: auto; padding: 0 12px 12px; }
 .history-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .history-day {
