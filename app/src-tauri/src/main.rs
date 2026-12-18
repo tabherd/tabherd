@@ -311,7 +311,14 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show(app)
         }))
-        .plugin(tauri_plugin_opener::init())
+        // Without its own script on the page, which takes clicks on
+        // target="_blank" links to its open_url command, which the page may
+        // not call: build_window opens them in the browser instead.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         // Not whether it has the system's title bar, which own_title_bar
         // decides.
         .plugin(

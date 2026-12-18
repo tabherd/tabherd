@@ -155,5 +155,6 @@ test("an open window's chat becomes a card, and chats with prompts are found for
 test('a new tab runs cursor-agent, resuming a chat if given one', () => {
   assert.equal(cursor.command(), 'cursor-agent');
   assert.equal(cursor.command({ skipPermissions: true, resume: A }), `cursor-agent --force --resume ${A}`);
+  assert.equal(cursor.command({ resume: A, prompt: "'Fix it'" }), `cursor-agent --resume ${A} 'Fix it'`, "asked that first");
   assert.equal(cursor.command({ resume: 'x; calc' }), 'cursor-agent', 'only an ID that could be one');
 });

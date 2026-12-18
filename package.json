@@ -1,6 +1,6 @@
 {
   "name": "tabherd",
-  "version": "0.7.0-beta.1",
+  "version": "0.7.0-beta.2",
   "description": "A dashboard for your coding agents (Claude Code, Codex, GitHub Copilot, OpenCode and Cursor CLI): which sessions need you, which are working, and what they last said",
   "keywords": [
     "claude-code",
@@ -35,7 +35,7 @@
     "check": "node server.js --once",
     "setup": "node scripts/gitflow.js setup",
     "setup-github": "node scripts/gitflow.js github",
-    "test": "node --test",
+    "test": "node scripts/run-tests.js",
     "build": "node scripts/build-release.js",
     "install-shortcut": "node scripts/install-shortcut.js",
     "uninstall-shortcut": "node scripts/install-shortcut.js --uninstall",

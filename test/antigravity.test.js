@@ -107,6 +107,7 @@ test('each window gets the newest open conversation begun since it started', () 
 
 test('a new tab runs agy, resuming a conversation and skipping prompts only when asked', () => {
   assert.equal(agy.command(), 'agy');
+  assert.equal(agy.command({ prompt: "'Fix it'" }), "agy --prompt-interactive 'Fix it'", "asked that first");
   assert.equal(agy.command({ skipPermissions: true, resume: '9518ee7a-48a2-4071-b436-169ba4af21a3' }), 'agy --dangerously-skip-permissions --conversation 9518ee7a-48a2-4071-b436-169ba4af21a3');
   assert.equal(agy.command({ resume: 'x; rm -rf ~' }), 'agy', 'only an ID that could be one');
 });
