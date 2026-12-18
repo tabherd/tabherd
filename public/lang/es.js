@@ -890,6 +890,32 @@
   "That link isn't a URL, so it wasn't opened.": 'Ese enlace no es una URL, así que no se abrió.',
   'It has no link to open it again with.': 'No tiene ningún enlace con el que volver a abrirlo.',
 
+  // ---- group summaries
+  'Group summaries': 'Resúmenes por grupo',
+  "Group summaries: where each group's work stands, and what's next": 'Resúmenes por grupo: cómo va el trabajo de cada grupo y qué viene después',
+  'Write them again now': 'Escribirlos de nuevo ahora',
+  'Writing…': 'Escribiendo…',
+  'Checked {time} · every {n} min': 'Comprobado {time} · cada {n} min',
+  'Every {n} min': 'Cada {n} min',
+  'written {time}': 'escrito {time}',
+  'Show cards': 'Ver tarjetas',
+  'Coming up': 'Próximamente',
+  "Claude can write, for each group, where its work stands and what's coming up, from its sessions, to-dos and tickets.":
+    'Claude puede escribir, para cada grupo, cómo va su trabajo y qué viene después, a partir de sus sesiones, tareas y tickets.',
+  'Turn on in Settings': 'Activar en Ajustes',
+  'Written by Claude, with your Claude plan, from what the dashboard shows. A group is written again only once something in it changes.':
+    'Los escribe Claude, con tu plan de Claude, a partir de lo que muestra el panel. Un grupo solo se vuelve a escribir cuando algo cambia en él.',
+  "Tabherd's own Claude uses": 'El Claude propio de Tabherd usa',
+  'The account that writes group summaries and runs the daily check.': 'La cuenta que escribe los resúmenes por grupo y hace la comprobación diaria.',
+  "Claude writes, for each group, where its work stands now and what's coming up, from its sessions, to-dos and tickets. The header's summaries button shows them. Only groups that changed are written again, and only while the dashboard is open. Uses your Claude plan.":
+    'Claude escribe, para cada grupo, cómo va su trabajo ahora y qué viene después, a partir de sus sesiones, tareas y tickets. El botón de resúmenes de la cabecera los muestra. Solo se vuelven a escribir los grupos que cambiaron, y solo mientras el panel está abierto. Usa tu plan de Claude.',
+  'Write them': 'Escribirlos',
+  Never: 'Nunca',
+  'Every 5 minutes': 'Cada 5 minutos',
+  'Every 15 minutes': 'Cada 15 minutos',
+  'Every 30 minutes': 'Cada 30 minutos',
+  'Every hour': 'Cada hora',
+
   // ---- did I forget something?
   'Did I forget something?': '¿Se me olvidó algo?',
   'Forgotten?': '¿Olvidada?',
@@ -917,7 +943,6 @@
   'The first time the dashboard is open after the time below. Searching connectors uses your Claude plan.':
     'La primera vez que el panel está abierto después de la hora de abajo. Buscar en los conectores usa tu plan de Claude.',
   From: 'Desde',
-  'Claude account': 'Cuenta de Claude',
   'Connectors Claude may search. Only their tools that read are used, never ones that send, post or change anything.':
     'Conectores en los que Claude puede buscar. Solo se usan sus herramientas de lectura, nunca las que envían, publican o cambian algo.',
   'Find connectors': 'Buscar conectores',

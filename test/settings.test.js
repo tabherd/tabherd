@@ -45,7 +45,14 @@ test('defaults are safe', () => {
     forgotCheck: false,
     forgotTime: '08:00',
     forgotSources: [],
+    summaryMinutes: 0,
   });
+});
+
+test('group summaries are written never, or every 5, 15, 30 or 60 minutes', () => {
+  assert.equal(settings.update({ summaryMinutes: 15 }).settings.summaryMinutes, 15);
+  for (const bad of [10, '15', -1, null]) assert.equal(settings.update({ summaryMinutes: bad }).ok, false, String(bad));
+  assert.equal(settings.update({ summaryMinutes: 0 }).settings.summaryMinutes, 0);
 });
 
 test('the daily check has an on switch, a time of day and connectors by name', () => {

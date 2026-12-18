@@ -53,6 +53,12 @@
       <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"/></svg>
       <span id="update-label"></span>
     </button>
+    <button type="button" id="summary-button" class="icon-btn header-icon summary-button" title="Group summaries: where each group's work stands, and what's next" aria-label="Group summaries" aria-haspopup="dialog" aria-controls="summary">
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+        <path d="M4.5 3.5h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1z"/>
+        <path d="M6.5 7h7M6.5 10h7M6.5 13h4"/>
+      </svg>
+    </button>
     <button type="button" id="history-button" class="icon-btn header-icon history-button" title="History of closed sessions" aria-label="History" aria-haspopup="dialog" aria-controls="history">
       <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
         <path d="M3.6 10a6.4 6.4 0 1 0 1.9-4.55"/>
@@ -164,6 +170,24 @@
     <p id="repos-foot" class="drawer-foot" data-i18n>Click a repo to open a terminal tab there running <code id="repos-command">claude</code>.</p>
     <p id="repos-vscode-foot" class="drawer-foot" data-i18n hidden>Click a repo to open it in VS Code, with a new Claude tab.</p>
     <p id="repos-pick-foot" class="drawer-foot" hidden></p>
+  </dialog>
+
+  <dialog id="summary" class="drawer drawer-right" aria-labelledby="summary-title">
+    <div class="drawer-head">
+      <div class="drawer-titles">
+        <h2 id="summary-title">Group summaries</h2>
+        <p id="summary-sub" class="drawer-sub"></p>
+      </div>
+      <button type="button" id="summary-refresh" class="icon-btn" title="Write them again now" aria-label="Write them again now">↻</button>
+      <button type="button" id="summary-close" class="icon-btn" title="Close" aria-label="Close">✕</button>
+    </div>
+    <p id="summary-error" class="summary-error" hidden></p>
+    <div id="summary-list" class="summary-list"></div>
+    <div id="summary-off" class="summary-off" hidden>
+      <p>Claude can write, for each group, where its work stands and what's coming up, from its sessions, to-dos and tickets.</p>
+      <button type="button" id="summary-settings" class="btn">Turn on in Settings</button>
+    </div>
+    <p class="drawer-foot">Written by Claude, with your Claude plan, from what the dashboard shows. A group is written again only once something in it changes.</p>
   </dialog>
 
   <dialog id="history" class="drawer drawer-right" aria-labelledby="history-title">
@@ -350,6 +374,11 @@
                   <select id="claude-new"></select>
                 </label>
                 <p class="settings-help">The folder, and so the account, that the repo menu and to-dos start Claude with. Resume uses each session's own.</p>
+                <label class="field">
+                  <span>Tabherd's own Claude uses</span>
+                  <select id="helper-account"></select>
+                </label>
+                <p class="settings-help">The account that writes group summaries and runs the daily check.</p>
                 <div id="claude-vscode-field" hidden>
                   <label class="field">
                     <span>Its VS Code profile</span>
@@ -459,6 +488,22 @@
               <p class="settings-help">Where to-dos without a folder start, and where the repo menu and folder picker open. Leave it empty for the repos folder.</p>
             </fieldset>
           </section>
+          <section class="settings-section" id="settings-summaries" data-title="Group summaries">
+            <fieldset>
+              <legend>Group summaries</legend>
+              <p class="settings-help">Claude writes, for each group, where its work stands now and what's coming up, from its sessions, to-dos and tickets. The header's summaries button shows them. Only groups that changed are written again, and only while the dashboard is open. Uses your Claude plan.</p>
+              <label class="field">
+                <span>Write them</span>
+                <select id="summary-every">
+                  <option value="0">Never</option>
+                  <option value="5">Every 5 minutes</option>
+                  <option value="15">Every 15 minutes</option>
+                  <option value="30">Every 30 minutes</option>
+                  <option value="60">Every hour</option>
+                </select>
+              </label>
+            </fieldset>
+          </section>
           <section class="settings-section" id="settings-forgot" data-title="Did I forget something?">
             <fieldset>
               <legend>Did I forget something?</legend>
@@ -471,12 +516,6 @@
                 <span>From</span>
                 <input id="forgot-time" type="time">
               </label>
-              <div id="forgot-account-field" hidden>
-                <label class="field">
-                  <span>Claude account</span>
-                  <select id="forgot-account"></select>
-                </label>
-              </div>
               <p class="settings-help">Connectors Claude may search. Only their tools that read are used, never ones that send, post or change anything.</p>
               <div id="forgot-connectors" class="forgot-connectors"></div>
               <button type="button" id="forgot-find" class="btn">Find connectors</button>
