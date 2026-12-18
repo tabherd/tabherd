@@ -89,3 +89,26 @@ test('a failed job cleared from the dashboard stays cleared', () => {
   const file = JSON.parse(fs.readFileSync(path.join(process.env.TABHERD_DATA_DIR, 'dismissed.json'), 'utf8'));
   assert.deepEqual(file.ids.map((x) => x.id), ['comfy:inst-1:bad']);
 });
+
+test("a to-do's Start finds the last closed session that had its ticket, if it can resume it", () => {
+  const ticket = [{ id: 't1 ABC-7', key: 'ABC-7' }];
+  const ids = ['77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002', '77777777-7777-4777-8777-000000000003', '77777777-7777-4777-8777-000000000004', '77777777-7777-4777-8777-000000000005'];
+  const older = { ...session(ids[0], 2), tickets: ticket };
+  const newer = { ...session(ids[1], 2), tickets: ticket };
+  const gone = { ...session(ids[2], 2), tickets: ticket, cwd: path.join(os.tmpdir(), 'tabherd-no-such-folder') };
+  const viaCodex = { ...session(ids[3], 2), tickets: ticket, app: 'codex' };
+  const inZed = { ...session(ids[4], 2), tickets: ticket, app: 'zed' };
+  history.observe([older], 900000);
+  history.observe([newer], 910000);
+  history.observe([gone], 920000);
+  history.observe([viaCodex], 930000);
+  history.observe([inZed], 940000);
+  history.observe([], 950000);
+  assert.equal(history.forTickets(['t1 ABC-7']).id, ids[3], 'the latest a terminal can resume, in a folder still there');
+  assert.equal(history.forTickets(['t1 ABC-7'], (app) => app !== 'codex').id, ids[1], "skipping an app that isn't installed");
+  assert.equal(history.forTickets(['t1 ABC-8']), null, 'none had that ticket');
+  assert.equal(history.forTickets([]), null);
+  history.observe([newer], 960000);
+  assert.equal(history.forTickets(['t1 ABC-7'], (app) => app !== 'codex').id, ids[0], 'one running again is not closed');
+  history.observe([], 970000);
+});

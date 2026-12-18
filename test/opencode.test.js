@@ -74,6 +74,7 @@ test("OpenCode's session IDs work wherever session IDs are kept, and nothing els
   assert.equal(isSessionId('2e7dca2a-a212-453a-9434-395d4de91f71'), true);
   for (const bad of ['ses_short', 'ses_abcdefghijkl; whoami', '../ses_abcdefghijkl', null]) assert.equal(isSessionId(bad), false, String(bad));
   assert.equal(opencode.command({ resume: A, skipPermissions: true }), `opencode --auto --session ${A}`);
+  assert.equal(opencode.command({ resume: A, prompt: "'Fix it'" }), `opencode --session ${A} --prompt 'Fix it'`, "asked that first");
   assert.equal(opencode.command({ resume: 'ses_x && evil' }), 'opencode', "an ID that isn't one isn't run");
 });
 

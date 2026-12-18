@@ -217,6 +217,7 @@ Each is one pull request:
 11. **Statuses can be left out per tracker,** unticked from its own list. Their tickets aren't imported, and imported to-dos not yet started whose ticket is in one are hidden until it moves to a ticked status.
 12. **To-dos are sorted by their tickets' status,** furthest along first, those without a ticket on top; Appearance can switch back to oldest first.
 13. **A ticket waiting on others is Blocked,** both when an unfinished ticket blocks it and when it's in a status ticked per tracker. Its card says so at the top, and its chip has a mark.
+14. **Start asks a new session the to-do, or resumes its ticket's session** (2026-12-10): a to-do's title, notes and tickets' links are the new session's first prompt, sent at once. When a closed session in History had one of its tickets, Start resumes the last such session instead, without a prompt, and the to-do joins it.
 
 ## To check first
 
